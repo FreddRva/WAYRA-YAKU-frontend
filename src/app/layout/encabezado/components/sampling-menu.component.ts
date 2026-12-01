@@ -29,8 +29,8 @@ import { LucideAngularModule } from 'lucide-angular';
             <lucide-icon name="gauge" class="w-5 h-5 text-cyan-400 relative z-10"></lucide-icon>
           </div>
           <div class="flex flex-col">
-            <span class="text-[15px] font-extrabold leading-tight text-white tracking-tight">Muestreo</span>
-            <span class="text-[11px] font-medium text-white/50 leading-tight">Frecuencia de lectura</span>
+            <span class="text-[15px] font-extrabold leading-tight text-white tracking-tight">Actualización</span>
+            <span class="text-[11px] font-medium text-white/50 leading-tight">Frecuencia de consulta</span>
           </div>
         </div>
 
@@ -58,16 +58,17 @@ import { LucideAngularModule } from 'lucide-angular';
   `
 })
 export class SamplingMenuComponent {
-  @Input() intervaloMs: number = 500;
+  @Input() intervaloMs: number = 5000;
   @Output() intervaloChange = new EventEmitter<number>();
   
   menuOpen = false;
   
+  /** Frecuencia de consulta al backend; los nodos ESP32 publican aprox. cada 5 s. */
   opciones = [
-    { ms: 300, icon: 'zap', lbl: 'Extremo', sub: '300ms' },
-    { ms: 500, icon: 'gauge', lbl: 'Fluido', sub: '500ms' },
-    { ms: 1000, icon: 'timer', lbl: 'Rápido', sub: '1.0s' },
-    { ms: 2000, icon: 'refresh-cw', lbl: 'Estándar', sub: '2.0s' }
+    { ms: 2000, icon: 'zap', lbl: 'Rápido', sub: 'Cada 2 s' },
+    { ms: 5000, icon: 'gauge', lbl: 'Estándar', sub: 'Cada 5 s · ritmo de los nodos' },
+    { ms: 10000, icon: 'timer', lbl: 'Ahorro', sub: 'Cada 10 s' },
+    { ms: 30000, icon: 'refresh-cw', lbl: 'Mínimo', sub: 'Cada 30 s · enlace limitado' }
   ];
 
   constructor(private eRef: ElementRef) {}

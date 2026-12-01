@@ -1,48 +1,134 @@
-<div class="relative flex flex-col flex-1 bg-black/40 backdrop-blur-[30px] border border-white/5 rounded-3xl p-5 min-h-[350px] shadow-[0_15px_40px_-10px_rgba(0,0,0,0.8),inset_0_1px_1px_rgba(255,255,255,0.1)]">
-  
-  <!-- Tool Bar -->
-  <div class="absolute top-6 left-6 z-10 flex items-center gap-1.5 bg-white/5 backdrop-blur-2xl border border-white/10 rounded-2xl p-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.7),inset_0_1px_1px_rgba(255,255,255,0.15)]" (click)="$event.stopPropagation()">
-    
-    <button (click)="togglePause($event)" class="w-8 h-8 flex items-center justify-center rounded-lg transition-all" [ngClass]="isPaused ? 'bg-amber-500/20 text-amber-500 border border-amber-500/50' : 'bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white'">
-      <svg *ngIf="!isPaused" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
-      <svg *ngIf="isPaused" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-    </button>
-    
-    <div class="w-px h-6 bg-white/10 mx-1"></div>
-    
-    <button (click)="zoomIn($event)" class="w-8 h-8 flex items-center justify-center rounded-lg bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white transition-all"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg></button>
-    <button (click)="zoomOut($event)" class="w-8 h-8 flex items-center justify-center rounded-lg bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white transition-all"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg></button>
-    <button (click)="restoreZoom($event)" class="w-8 h-8 flex items-center justify-center rounded-lg bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white transition-all"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg></button>
-    
-    <div class="w-px h-6 bg-white/10 mx-1"></div>
-    
-    <div class="flex items-center gap-1 bg-black/40 rounded-lg p-1">
-      <button class="text-[10px] font-bold font-mono px-2.5 py-1 rounded transition-colors" [class]="timeframe === '10s' ? 'bg-white/20 text-white' : 'text-slate-500 hover:text-white'" (click)="setTimeframe('10s')">10s</button>
-      <button class="text-[10px] font-bold font-mono px-2.5 py-1 rounded transition-colors" [class]="timeframe === '30s' ? 'bg-white/20 text-white' : 'text-slate-500 hover:text-white'" (click)="setTimeframe('30s')">30s</button>
-      <button class="text-[10px] font-bold font-mono px-2.5 py-1 rounded transition-colors" [class]="timeframe === '1m' ? 'bg-white/20 text-white' : 'text-slate-500 hover:text-white'" (click)="setTimeframe('1m')">1m</button>
-      <button class="text-[10px] font-bold font-mono px-2.5 py-1 rounded transition-colors shadow-sm" [class]="timeframe === 'ALL' ? 'bg-white text-black' : 'text-slate-500 hover:text-white'" (click)="setTimeframe('ALL')">ALL</button>
+<div class="relative flex flex-col flex-1 min-w-0 bg-[#11161d] border border-white/8 rounded-xl p-4 min-h-[220px] h-full overflow-hidden"
+     (click)="$event.stopPropagation()">
+
+  <!-- BARRA 1: ventanas temporales + controles de vista -->
+  <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/6">
+    <div class="flex items-center gap-2.5 flex-wrap">
+      <div class="flex items-center gap-0.5 bg-[#0b0f14] border border-white/8 rounded-lg p-0.5" role="group" aria-label="Ventana de análisis">
+        @for (v of ventanas; track v.id) {
+          <button type="button" (click)="setVentana(v.id)" [title]="v.descripcion"
+                  class="text-[11px] font-semibold font-mono px-2.5 py-1 rounded-md transition-colors cursor-pointer"
+                  [class]="ventana() === v.id ? 'bg-slate-100 text-slate-900' : 'text-slate-400 hover:text-white hover:bg-white/5'">
+            {{ v.etiqueta }}
+          </button>
+        }
+      </div>
+
+      @if (resumen()?.eficiencia; as ef) {
+        <div class="px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-500/25 text-[11px] font-mono flex items-center gap-1.5 text-sky-300">
+          <span>Remoción {{ ef.etiqueta }}: <b class="text-white">{{ ef.porcentaje | number:'1.1-1' }}%</b> <span class="text-slate-400 hidden md:inline">(Ref. P95: {{ ef.p95Referencia | number:'1.1-1' }} {{ sensor.unidad }})</span></span>
+        </div>
+      }
     </div>
 
-    <div class="w-px h-6 bg-white/10 mx-1"></div>
-    
-    <button (click)="downloadChart($event)" class="w-8 h-8 flex items-center justify-center rounded-lg bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white transition-all"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg></button>
-    
-    <div class="w-px h-6 bg-white/10 mx-1"></div>
-    
-    <button (click)="toggleAdvancedTools($event)" class="flex items-center gap-2 text-[10px] font-bold px-3 py-1.5 rounded-lg transition-all border" [class]="showAdvancedTools ? 'bg-purple-600/20 text-purple-400 border-purple-500/50 shadow-[0_0_15px_rgba(168,85,247,0.3)]' : 'bg-white/5 text-slate-400 border-transparent hover:bg-white/10 hover:text-white'">
-      <svg *ngIf="showAdvancedTools" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-      <svg *ngIf="!showAdvancedTools" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-      IA CORE
-    </button>
+    <div class="flex items-center gap-1.5">
+      @if (pausado()) {
+        <span class="flex items-center gap-1.5 text-[10px] font-mono font-semibold text-amber-400 px-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>PAUSADO
+        </span>
+      } @else if (seguirVivo()) {
+        <span class="flex items-center gap-1.5 text-[10px] font-mono font-semibold text-emerald-400 px-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>EN VIVO
+        </span>
+      } @else {
+        <button type="button" (click)="volverEnVivo()"
+                class="flex items-center gap-1 text-[10px] font-mono font-semibold text-sky-300 px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-500/30 hover:bg-sky-500/20 transition-colors cursor-pointer">
+          <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">my_location</mat-icon>SEGUIR EN VIVO
+        </button>
+      }
+
+      <button type="button" (click)="alternarPausa()" title="Pausar / reanudar (Espacio)"
+              class="w-7 h-7 flex items-center justify-center rounded-lg border transition-colors cursor-pointer"
+              [class]="pausado() ? 'bg-amber-500/15 text-amber-300 border-amber-500/40' : 'bg-white/[0.04] text-slate-400 border-white/8 hover:bg-white/10 hover:text-white'">
+        <mat-icon class="!w-[16px] !h-[16px] !text-[16px]">{{ pausado() ? 'play_arrow' : 'pause' }}</mat-icon>
+      </button>
+      <button type="button" (click)="acercar()" title="Acercar"
+              class="w-7 h-7 flex items-center justify-center rounded-lg bg-white/[0.04] border border-white/8 text-slate-400 hover:bg-white/10 hover:text-white transition-colors cursor-pointer">
+        <mat-icon class="!w-[16px] !h-[16px] !text-[16px]">zoom_in</mat-icon>
+      </button>
+      <button type="button" (click)="alejar()" title="Alejar"
+              class="w-7 h-7 flex items-center justify-center rounded-lg bg-white/[0.04] border border-white/8 text-slate-400 hover:bg-white/10 hover:text-white transition-colors cursor-pointer">
+        <mat-icon class="!w-[16px] !h-[16px] !text-[16px]">zoom_out</mat-icon>
+      </button>
+      <button type="button" (click)="descargarGrafico()" title="Descargar imagen PNG"
+              class="w-7 h-7 flex items-center justify-center rounded-lg bg-white/[0.04] border border-white/8 text-slate-400 hover:bg-white/10 hover:text-white transition-colors cursor-pointer">
+        <mat-icon class="!w-[16px] !h-[16px] !text-[16px]">download</mat-icon>
+      </button>
+    </div>
   </div>
 
-  <!-- FLOATING PREDICTION BADGE -->
-  @if (showAdvancedTools) {
-    <div class="absolute top-6 right-6 z-10 flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-purple-500/10 border border-purple-500/30 text-[10px] font-mono text-purple-300 backdrop-blur-md shadow-[0_0_20px_rgba(168,85,247,0.25)] pointer-events-none">
-      <span class="w-2 h-2 rounded-full bg-purple-400 animate-pulse shadow-[0_0_8px_rgba(192,132,252,0.9)]"></span>
-      <span>PREDICCIÓN IA: PROYECCIÓN APACHETA ACTIVA</span>
+  <!-- BARRA 2: capas analíticas limpias -->
+  <div class="flex flex-wrap items-center gap-2 mt-2.5">
+    @if (tieneNorma) {
+      <button type="button" (click)="alternarCapa('norma')" [attr.aria-pressed]="capas().norma"
+              class="text-[11px] font-medium px-2.5 py-1 rounded-md border transition-colors cursor-pointer"
+              [class]="capas().norma ? 'bg-amber-500/15 text-amber-300 border-amber-500/35' : 'bg-white/[0.03] text-slate-400 border-white/8 hover:text-white'">
+        Límites ECA
+      </button>
+    }
+    <button type="button" (click)="alternarCapa('bandaIA')" [attr.aria-pressed]="capas().bandaIA"
+            class="text-[11px] font-medium px-2.5 py-1 rounded-md border transition-colors cursor-pointer"
+            [class]="capas().bandaIA ? 'bg-sky-500/15 text-sky-300 border-sky-500/35' : 'bg-white/[0.03] text-slate-400 border-white/8 hover:text-white'">
+      Banda de control
+    </button>
+    <button type="button" (click)="alternarCapa('proyeccion')" [attr.aria-pressed]="capas().proyeccion"
+            class="text-[11px] font-medium px-2.5 py-1 rounded-md border transition-colors cursor-pointer"
+            [class]="capas().proyeccion ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/35' : 'bg-white/[0.03] text-slate-400 border-white/8 hover:text-white'">
+      Tendencia
+    </button>
+    <button type="button" (click)="alternarCapa('sma')" [attr.aria-pressed]="capas().sma"
+            class="text-[11px] font-medium px-2.5 py-1 rounded-md border transition-colors cursor-pointer"
+            [class]="capas().sma ? 'bg-slate-200/15 text-slate-200 border-slate-400/35' : 'bg-white/[0.03] text-slate-400 border-white/8 hover:text-white'">
+      Media móvil (10)
+    </button>
+
+    @if (comparables().length > 0) {
+      <label class="flex items-center gap-2 ml-auto text-[11px] font-medium text-slate-400">
+        Comparar con
+        <select #sel (change)="comparar(sel.value)" [value]="compararId() ?? ''"
+                class="bg-[#0b0f14] text-slate-200 border border-white/10 rounded-md px-2 py-1 text-[11px] outline-none focus:border-sky-500/60">
+          <option value="">— Ninguno —</option>
+          @for (s of comparables(); track s.id) {
+            <option [value]="s.id">{{ s.nombre }} ({{ s.unidad }})</option>
+          }
+        </select>
+      </label>
+    }
+  </div>
+
+  <!-- GRÁFICA -->
+  <div class="flex-1 min-h-[180px] w-full relative mt-2">
+    @if (opcionesIniciales) {
+      <div echarts [options]="opcionesIniciales" [autoResize]="true" (chartInit)="onChartInit($event)" (chartDataZoom)="alZoomUsuario()" class="echarts-instance absolute inset-0 w-full h-full"></div>
+    }
+  </div>
+
+  <!-- PIE: KPIs de la ventana -->
+  @if (resumen(); as r) {
+    <div class="grid grid-cols-3 gap-2 pt-2.5 mt-1.5 border-t border-white/8 font-mono text-[10px]"
+         [ngClass]="r.eficiencia ? 'md:grid-cols-7' : 'md:grid-cols-6'">
+      <div><span class="text-slate-500 block">ACTUAL</span><b class="text-slate-100 text-xs">{{ r.actual | number:'1.1-2' }} {{ sensor.unidad }}</b></div>
+      <div><span class="text-slate-500 block">PROMEDIO</span><b class="text-slate-200 text-xs">{{ r.promedio | number:'1.1-2' }}</b></div>
+      <div><span class="text-slate-500 block">DESV. EST.</span><b class="text-slate-200 text-xs">±{{ r.desviacion | number:'1.2-2' }}</b></div>
+      <div><span class="text-slate-500 block">MÍN / MÁX</span><b class="text-slate-200 text-xs">{{ r.min | number:'1.1-1' }} / {{ r.max | number:'1.1-1' }}</b></div>
+      <div>
+        <span class="text-slate-500 block">ESTADO</span>
+        <b class="text-xs" [class]="r.anomalo ? 'text-red-400' : 'text-emerald-400'">{{ r.anomalo ? 'FUERA DE RANGO' : 'NORMAL' }}</b>
+      </div>
+      <div>
+        <span class="text-slate-500 block">NORMA ECA</span>
+        @if (r.normaEtiqueta) {
+          <b class="text-xs" [class]="r.norma === 'cumple' ? 'text-emerald-400' : 'text-amber-400'">{{ r.norma === 'cumple' ? 'CUMPLE' : 'EXCEDE' }}</b>
+        } @else {
+          <b class="text-slate-500 text-xs">N/A</b>
+        }
+      </div>
+      @if (r.eficiencia; as ef) {
+        <div class="bg-sky-500/10 border border-sky-500/20 rounded-md px-2 py-0.5">
+          <span class="text-sky-400 block font-semibold text-[9px] uppercase">REMOCIÓN P95</span>
+          <b class="text-sky-200 text-xs">{{ ef.porcentaje | number:'1.1-1' }}%</b>
+        </div>
+      }
     </div>
   }
-
-  <div echarts [options]="chartOptions" (chartInit)="onChartInit($event)" class="echarts-instance"></div>
 </div>

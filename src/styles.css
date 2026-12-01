@@ -15,108 +15,57 @@
 }
 
 @layer components {
-  /* Ultra-Premium Engineering Panel */
+  /* Industrial SCADA Panel */
   .eng-panel {
-    @apply bg-black/40 backdrop-blur-[30px] border transition-all duration-500 rounded-3xl p-6 text-[#f5f5f5] relative shadow-2xl;
-    border-color: rgba(255, 255, 255, 0.05);
-    box-shadow: 
-      0 15px 35px -12px rgba(0, 0, 0, 0.6), 
-      inset 0 1px 1px 0 rgba(255, 255, 255, 0.08),
-      inset 0 -1px 1px 0 rgba(255, 255, 255, 0.01);
+    @apply bg-[#11161d] border transition-colors duration-200 rounded-2xl p-5 text-[#e6edf3] relative;
+    border-color: rgba(255, 255, 255, 0.08);
+    box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.55);
   }
   
   .eng-panel:hover {
-    @apply bg-black/45;
-    border-color: rgba(255, 255, 255, 0.08);
-    box-shadow: 
-      0 20px 40px -15px rgba(0, 0, 0, 0.8),
-      inset 0 1px 1px 0 rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.12);
   }
   
   /* Header for Panels */
   .eng-panel-header {
-    @apply flex items-center justify-between pb-4 mb-5 border-b border-[#ffffff10];
+    @apply flex items-center justify-between pb-3.5 mb-4 border-b border-white/8;
   }
 
   /* Professional Buttons */
   .eng-btn {
-    @apply bg-white/5 backdrop-blur-md border border-white/5 text-[#e5e5e5] text-xs font-semibold px-5 py-2 rounded-lg hover:bg-white/10 hover:border-white/15 transition-all duration-300 flex items-center gap-2;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    @apply bg-white/[0.04] border border-white/10 text-slate-200 text-xs font-medium px-4 py-2 rounded-lg hover:bg-white/[0.08] hover:border-white/20 transition-colors duration-150 flex items-center gap-2;
   }
   
   .eng-btn-primary {
-    @apply bg-blue-600/15 backdrop-blur-md border border-blue-500/30 text-blue-300 text-xs font-bold px-5 py-2 rounded-lg hover:bg-blue-600/25 hover:text-white hover:border-blue-400/50 transition-all duration-300 flex items-center gap-2;
+    @apply bg-sky-600/20 border border-sky-500/35 text-sky-300 text-xs font-semibold px-4 py-2 rounded-lg hover:bg-sky-600/30 hover:text-white transition-colors duration-150 flex items-center gap-2;
   }
   
   .eng-badge {
-    @apply px-3 py-1 text-[10px] font-mono font-bold tracking-widest uppercase rounded-full border border-white/5 bg-white/5 backdrop-blur-sm;
+    @apply px-2.5 py-0.5 text-[10px] font-mono font-semibold tracking-wider uppercase rounded-md border border-white/10 bg-white/[0.04];
   }
   
-  /* Ultra-Premium Glass Cards for Sensors */
+  /* Clean Industrial Sensor Cards */
   .premium-glass-card {
-    @apply bg-black/30 backdrop-blur-[20px] border transition-all duration-500 ease-[cubic-bezier(0.23,1,0.32,1)];
-    border-color: rgba(255, 255, 255, 0.04);
-    box-shadow: 
-      0 8px 25px -10px rgba(0, 0, 0, 0.6), 
-      inset 0 1px 1px 0 rgba(255, 255, 255, 0.06);
-  }
-  
-  /* Sheen effect - Softer */
-  .premium-glass-card::before {
-    content: '';
-    position: absolute;
-    top: 0; left: -150%; width: 50%; height: 100%;
-    background: linear-gradient(to right, transparent, rgba(255,255,255,0.03), transparent);
-    transform: skewX(-25deg);
-    transition: all 0.7s ease;
-    pointer-events: none;
-    z-index: 20;
-  }
-
-  .premium-glass-card:hover::before {
-    left: 200%;
+    @apply bg-[#141a22] border transition-all duration-200 ease-out;
+    border-color: rgba(255, 255, 255, 0.07);
+    box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.45);
   }
   
   .premium-glass-card:hover {
-    @apply bg-black/40 -translate-y-1;
-    border-color: var(--card-accent);
-    box-shadow: 
-      0 12px 30px -10px rgba(0, 0, 0, 0.8), 
-      0 0 15px -5px var(--card-accent),
-      inset 0 1px 1px 0 rgba(255, 255, 255, 0.1);
+    @apply bg-[#18202a] -translate-y-0.5;
+    border-color: rgba(255, 255, 255, 0.18);
+    box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.6);
   }
   
-  /* Premium Nav Glass (Similar to Sensor Card) */
+  /* Top Navigation Bar */
   .premium-nav-glass {
-    @apply bg-black/30 backdrop-blur-[25px] border transition-all duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] relative;
-    border-color: rgba(255, 255, 255, 0.05);
-    box-shadow: 
-      0 8px 32px rgba(0, 0, 0, 0.6), 
-      inset 0 1px 1px 0 rgba(255, 255, 255, 0.1);
-  }
-  
-  .premium-nav-glass::before {
-    content: '';
-    position: absolute;
-    top: 0; left: -150%; width: 50%; height: 100%;
-    background: linear-gradient(to right, transparent, rgba(255,255,255,0.04), transparent);
-    transform: skewX(-25deg);
-    transition: all 0.8s ease;
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  .premium-nav-glass:hover::before {
-    left: 200%;
+    @apply bg-[#11161d]/95 backdrop-blur-md border transition-colors duration-200 relative;
+    border-color: rgba(255, 255, 255, 0.09);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   }
 
   .premium-nav-glass:hover {
-    @apply bg-black/40 -translate-y-0.5;
-    border-color: rgba(255, 255, 255, 0.15);
-    box-shadow: 
-      0 12px 40px rgba(0, 0, 0, 0.8), 
-      0 0 20px -5px rgba(255, 255, 255, 0.1),
-      inset 0 1px 1px 0 rgba(255, 255, 255, 0.15);
+    border-color: rgba(255, 255, 255, 0.14);
   }
   
   /* No data glow */
@@ -127,12 +76,9 @@
 
 body {
   margin: 0;
-  @apply text-[#f5f5f5] antialiased font-sans;
-  background-color: #030303;
-  background-image: 
-    radial-gradient(circle at 15% 50%, rgba(20, 40, 80, 0.25), transparent 40%),
-    radial-gradient(circle at 85% 30%, rgba(10, 50, 70, 0.20), transparent 40%);
-  background-attachment: fixed;
+  @apply text-[#e6edf3] antialiased font-sans;
+  background-color: #0b0f14;
+  background-image: none;
 }
 
 ::-webkit-scrollbar {
@@ -183,4 +129,122 @@ body {
 
 .menu-backdrop {
   background: transparent !important;
+}
+
+/* ==========================================================================
+   TEMA CLARO (LIGHT THEME) - HU-64
+   ========================================================================== */
+html.light-theme body {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+html.light-theme .premium-nav-glass {
+  background: rgba(255, 255, 255, 0.85) !important;
+  border-color: rgba(0, 0, 0, 0.1) !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1) !important;
+}
+
+html.light-theme app-dashboard-header h1 {
+  color: #0f172a !important;
+}
+
+html.light-theme .eng-panel {
+  background: rgba(255, 255, 255, 0.9) !important;
+  border-color: rgba(0, 0, 0, 0.08) !important;
+  color: #0f172a !important;
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.1), inset 0 1px 1px rgba(255, 255, 255, 0.8) !important;
+}
+
+html.light-theme .eng-panel-header {
+  border-bottom-color: rgba(0, 0, 0, 0.08) !important;
+}
+
+html.light-theme .eng-panel-header span,
+html.light-theme .eng-panel-header h3 {
+  color: #0f172a !important;
+}
+
+html.light-theme .eng-panel-header mat-icon {
+  color: #475569 !important;
+}
+
+html.light-theme table thead {
+  background: #e2e8f0 !important;
+  color: #334155 !important;
+}
+
+html.light-theme table tbody tr {
+  color: #1e293b !important;
+  border-color: rgba(0, 0, 0, 0.08) !important;
+}
+
+html.light-theme table tbody tr:hover {
+  background: rgba(0, 0, 0, 0.04) !important;
+}
+
+html.light-theme .bg-\[\#0a0a0a\] {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+
+html.light-theme .text-white {
+  color: #0f172a !important;
+}
+
+html.light-theme .text-white\/90 {
+  color: #1e293b !important;
+}
+
+html.light-theme .text-white\/70,
+html.light-theme .text-white\/80,
+html.light-theme .text-white\/85 {
+  color: #334155 !important;
+}
+
+html.light-theme .text-white\/40,
+html.light-theme .text-white\/45,
+html.light-theme .text-white\/50,
+html.light-theme .text-white\/60 {
+  color: #475569 !important;
+}
+
+html.light-theme .user-role-badge {
+  background-color: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+/* Mantenimiento legible en Tema Claro */
+html.light-theme app-maintenance-dashboard .bg-\[\#0d1218\],
+html.light-theme app-maintenance-dashboard .bg-\[\#11161d\] {
+  background-color: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+}
+html.light-theme app-maintenance-dashboard .bg-\[\#0b0f14\] {
+  background-color: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+}
+html.light-theme app-maintenance-dashboard .text-slate-100,
+html.light-theme app-maintenance-dashboard .text-slate-200 {
+  color: #0f172a !important;
+}
+html.light-theme app-maintenance-dashboard .text-slate-300,
+html.light-theme app-maintenance-dashboard .text-slate-400 {
+  color: #475569 !important;
+}
+
+/* Mantener contraste alto en monitores de cámara/mapa incluso en Tema Claro */
+html.light-theme .camera-surface,
+html.light-theme .camera-surface .text-slate-100 {
+  color: #f1f5f9 !important;
+}
+html.light-theme .camera-surface .text-slate-400 {
+  color: #94a3b8 !important;
+}
+html.light-theme .camera-surface .text-slate-900 {
+  color: #0f172a !important;
+}
+html.light-theme .camera-surface .text-slate-950 {
+  color: #020617 !important;
 }

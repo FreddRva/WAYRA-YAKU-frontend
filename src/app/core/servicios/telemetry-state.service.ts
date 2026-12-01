@@ -1,28 +1,82 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Subscription } from 'rxjs';
-import { timeout } from 'rxjs/operators';
+import { finalize, timeout } from 'rxjs/operators';
 import { ObtenerSensoresUseCase } from '../casos-uso/obtener-sensores.usecase';
 import { SensorData } from '../../domains/sensores/modelos/sensor.model';
-import { TelemetriaLog } from '../../domains/telemetria/modelos/telemetria.model';
+import {
+  DiagnosticoIA,
+  EstadoRed,
+  SaludRed,
+  TelemetriaLog,
+} from '../../domains/telemetria/modelos/telemetria.model';
 import { INITIAL_SENSORS, procesarSensores } from '../estado/telemetria.store';
+import { MUESTRAS_TABLA, SERIE_MAX_PUNTOS, anexarFIFO, fusionarHistorial } from '../estado/serie-historica';
+import {
+  HistorialApiRow,
+  LatestApiResponse,
+  mapDiagnostico,
+  mapHistorialApi,
+  mapLatestToPaquete,
+  paqueteToLog,
+  parseHoraApi,
+} from '../estado/telemetria.mapper';
+import { calcularEficiencias } from '../estado/eficiencia';
+import { DetalleCalculoIA, EscenarioSimulacion, MotorSimuladorIA } from '../estado/simulador-ia';
+
+/** Cadencia real de los nodos ESP32 (un paquete cada ~5 s). */
+export const INTERVALO_CONSULTA_DEFECTO_MS = 5_000;
+const TIMEOUT_CONSULTA_MS = 8_000;
+const TIMEOUT_HISTORIAL_MS = 20_000;
+const FALLOS_PARA_OFFLINE = 3;
+const SEGUNDOS_SIN_DATOS_DEGRADADO = 30;
+const LATENCIA_DEGRADADA_MS = 1_500;
+const MAX_DELTA_VOLUMEN_MS = 60_000;
+const FILAS_RECIENTES = 100;
 
 @Injectable({ providedIn: 'root' })
 export class TelemetryStateService {
   private readonly sensoresUseCase = inject(ObtenerSensoresUseCase);
   private readonly http = inject(HttpClient);
+  private readonly motorSimulador = new MotorSimuladorIA();
 
-  private subTelemetria?: Subscription;
+  private pollTimer?: ReturnType<typeof setTimeout>;
+  private activo = false;
+  private ultimoTimestampMs = 0;
 
+  // --- Modo Simulación y Laboratorio IA ----------------------------------------
+  readonly modoSimulacion = signal<boolean>(true);
+  readonly escenarioSimulado = signal<EscenarioSimulacion>('normal');
+  readonly detalleIA = signal<DetalleCalculoIA | null>(null);
+
+  // --- Estado de la plataforma -------------------------------------------------
   readonly conectado = signal(false);
-  readonly ultimaActualizacion = signal(new Date());
-  readonly intervaloMs = signal(500);
+  readonly intervaloMs = signal(INTERVALO_CONSULTA_DEFECTO_MS);
   readonly totalMuestras = signal(0);
   readonly volumenTotalLitros = signal(0);
   readonly sensores = signal<SensorData[]>(INITIAL_SENSORS);
-  readonly logsRecientes = signal<TelemetriaLog[]>([]);
-  readonly aiDiagnostic = signal<any>(null);
+  readonly aiDiagnostic = signal<DiagnosticoIA | null>(null);
 
+  /** Serie cronológica (antigua → reciente) con búfer FIFO de 24 h. Alimenta gráficas y reportes. */
+  readonly serieHistorica = signal<TelemetriaLog[]>([]);
+  /** Últimas 100 muestras, de más reciente a más antigua (compatibilidad con HU-34). */
+  readonly logsRecientes = computed(() => this.serieHistorica().slice(-FILAS_RECIENTES).reverse());
+  /** Muestras que alimentan la bitácora filtrable. */
+  readonly logsTabla = computed(() => this.serieHistorica().slice(-MUESTRAS_TABLA).reverse());
+
+  // --- Salud de red -----------------------------------------------------------
+  readonly latenciaMs = signal<number | null>(null);
+  private readonly fallos = signal(0);
+  private readonly ultimoPaqueteEn = signal<number | null>(null);
+  private readonly ahora = signal(Date.now());
+
+  readonly saludRed = computed<SaludRed>(() => {
+    const ultimo = this.ultimoPaqueteEn();
+    const segundosSinDatos = ultimo === null ? null : Math.round((this.ahora() - ultimo) / 1000);
+    const latenciaMs = this.latenciaMs();
+    return { estado: this.resolverEstadoRed(segundosSinDatos, latenciaMs), latenciaMs, segundosSinDatos };
+  });
+
+  // --- Fases y eficiencia -----------------------------------------------------
   readonly sensoresFase1 = computed(() =>
     this.sensores().filter((s) => ['temperatura', 'humedad', 'agua', 'suelo'].includes(s.id)),
   );
@@ -32,196 +86,237 @@ export class TelemetryStateService {
   readonly sensoresFase3 = computed(() =>
     this.sensores().filter((s) => ['presion', 'aire', 'sedimento', 'temp_liquido'].includes(s.id)),
   );
+  readonly eficienciaFiltrado = computed(() => {
+    this.totalMuestras();
+    return calcularEficiencias(this.serieHistorica(), Date.now());
+  });
 
-  readonly fase1Activa = computed(() => this.conectado() && this.sensoresFase1().length > 0);
-  readonly fase2Activa = computed(() => this.conectado() && this.sensoresFase2().length > 0);
-  readonly fase3Activa = computed(() => this.conectado() && this.sensoresFase3().length > 0);
-
+  // --- Configuración persistida -----------------------------------------------
   readonly ipEsp1 = signal(this.getInitialIp(1, '192.168.1.75'));
   readonly ipEsp2 = signal(this.getInitialIp(2, '192.168.100.98'));
   readonly ipEsp3 = signal(this.getInitialIp(3, '192.168.100.99'));
   readonly apiUrl = signal(this.getApiUrl());
 
-  private getApiUrl(): string {
-    return typeof localStorage !== 'undefined'
-      ? localStorage.getItem('api_url') || 'https://wayra-yaku-backend.onrender.com'
-      : 'https://wayra-yaku-backend.onrender.com';
-  }
-
-  setApiUrl(url: string) {
-    if (typeof localStorage !== 'undefined') localStorage.setItem('api_url', url);
-    this.apiUrl.set(url);
-  }
-
-  private getInitialIp(espIndex: number, defaultIp: string): string {
-    const saved =
-      typeof localStorage !== 'undefined' ? localStorage.getItem(`esp32_${espIndex}_ip`) : null;
-    return saved || defaultIp;
-  }
-
-  iniciar(intervalo: number = 1000) {
+  // --- Ciclo de vida ----------------------------------------------------------
+  iniciar(intervalo: number = INTERVALO_CONSULTA_DEFECTO_MS): void {
+    this.detener();
+    this.activo = true;
     this.intervaloMs.set(intervalo);
-    this.cargarHistorial();
+    this.sembrarHistorialSimuladoSiVacio();
+    if (!this.modoSimulacion()) {
+      this.cargarHistorial();
+    }
+    this.consultar();
   }
 
-  detener() {
-    this.subTelemetria?.unsubscribe();
-    if (this.simInterval) clearInterval(this.simInterval);
+  cambiarIntervalo(intervalo: number): void {
+    this.intervaloMs.set(intervalo);
+    if (!this.activo) return;
+    clearTimeout(this.pollTimer);
+    this.pollTimer = setTimeout(() => this.consultar(), intervalo);
   }
 
-  private cargarHistorial() {
-    this.http
-      .get<any[]>(`${this.apiUrl()}/api/telemetry/history`)
-      .pipe(timeout(5000))
-      .subscribe({
-        next: (history) => {
-          const parsed = history.map((h) => ({
-            hora: new Date(h.hora),
-            temperatura: h.temperatura,
-            humedad: h.humedad,
-            ph: h.ph || 7,
-            suelo: h.suelo || 0,
-            presion: h.presion || 0,
-            aire: h.aire || 0,
-            tds: h.tds,
-            turbidez: h.turbidez || 0,
-            sedimento: h.sedimento || 0,
-            temp_liquido: h.temp_liquido || 0,
-            aguaAnalogico: h.aguaAnalogico,
-            caudal: h.caudal,
-            volumenLitros: h.volumen,
-            estado: 'normal' as const,
-          }));
-          this.logsRecientes.set(parsed.reverse());
-          this.iniciarLecturas();
-        },
-        error: () => {
-          this.iniciarLecturas();
-        },
-      });
+  detener(): void {
+    this.activo = false;
+    clearTimeout(this.pollTimer);
   }
 
-  private simInterval: any;
-  private lastRes1: any = null;
-
-  iniciarLecturas(): void {
-    this.subTelemetria?.unsubscribe();
-    this.conectado.set(true);
-
-    this.pollBackend();
-
-    if (this.simInterval) clearInterval(this.simInterval);
-    this.simInterval = setInterval(() => {
-      this.updateState();
-    }, this.intervaloMs() || 1000);
+  // --- Control interactivo del Simulador e IA ----------------------------------
+  toggleModoSimulacion(activar?: boolean): void {
+    const nuevo = activar ?? !this.modoSimulacion();
+    this.modoSimulacion.set(nuevo);
+    if (nuevo) {
+      this.sembrarHistorialSimuladoSiVacio();
+      this.ejecutarPasoSimulado();
+    } else {
+      this.cargarHistorial();
+      this.consultar();
+    }
   }
 
-  private pollBackend() {
-    if (!this.conectado()) return;
-    this.http
-      .get<any>(`${this.apiUrl()}/api/telemetry/latest`)
-      .pipe(timeout(3000))
-      .subscribe({
-        next: (res) => {
-          if (res && Object.keys(res).length > 0) {
-            this.lastRes1 = res;
-            this.aiDiagnostic.set({
-              is_anomaly: res.is_anomaly,
-              anomaly_score: res.anomaly_score,
-              status: res.status,
-              anomalous_sensors: res.anomalous_sensors,
-            });
-          }
-        },
-        error: () => {
-          setTimeout(() => this.pollBackend(), this.intervaloMs() || 2000);
-        },
-        complete: () => {
-          setTimeout(() => this.pollBackend(), this.intervaloMs() || 2000);
-        },
-      });
+  setEscenarioSimulacion(escenario: EscenarioSimulacion): void {
+    this.escenarioSimulado.set(escenario);
+    if (!this.modoSimulacion()) {
+      this.modoSimulacion.set(true);
+    }
+    this.ejecutarPasoSimulado();
   }
 
-  private updateState() {
-    try {
-      const now = new Date();
-      const res1 = this.lastRes1;
+  inyectarMuestraManual(): void {
+    this.ejecutarPasoSimulado();
+  }
 
-      const caudalActual = res1?.caudal ?? 0;
+  private sembrarHistorialSimuladoSiVacio(): void {
+    if (this.serieHistorica().length > 10) return;
+    const { logs, volumenFinal } = this.motorSimulador.generarHistorialInicial(Date.now());
+    this.serieHistorica.set(logs);
+    this.volumenTotalLitros.set(volumenFinal);
+    this.totalMuestras.set(logs.length);
 
-      const pkg: any = {
-        timestamp: now,
-        temperatura: res1?.temperatura ?? 0,
-        humedad: res1?.humedad ?? 0,
-        ph: res1?.ph ?? 0,
-        suelo: res1?.suelo ?? 0,
-        presion: res1?.presion ?? 0,
-        aire: res1?.aire ?? 0,
-        tds: res1?.tds ?? 0,
-        turbidez: res1?.turbidez ?? 0,
-        sedimento: res1?.sedimento ?? 0,
-        temp_liquido: res1?.temp_liquido ?? 0,
-        aguaAnalogico: res1?.aguaAnalogico ?? 0,
-        caudalLMin: caudalActual,
-        volumenLitros: this.volumenTotalLitros() + caudalActual / 60,
-      };
-
-      this.ultimaActualizacion.set(pkg.timestamp);
-      this.totalMuestras.update((n) => n + 1);
-      this.volumenTotalLitros.set(pkg.volumenLitros);
-      this.sensores.update((l) =>
-        procesarSensores(l, pkg, this.aiDiagnostic()?.anomalous_sensors || []),
+    // Poblar mini-historiales (sparklines) de las 12 tarjetas con las últimas 25 muestras
+    const ultimos25 = logs.slice(-25);
+    let lista = INITIAL_SENSORS;
+    for (const l of ultimos25) {
+      lista = procesarSensores(
+        lista,
+        {
+          timestamp: l.hora,
+          temperatura: l.temperatura,
+          humedad: l.humedad,
+          ph: l.ph,
+          suelo: l.suelo,
+          presion: l.presion,
+          aire: l.aire,
+          tds: l.tds,
+          turbidez: l.turbidez,
+          sedimento: l.sedimento,
+          temp_liquido: l.temp_liquido,
+          aguaAnalogico: l.aguaAnalogico,
+          caudalLMin: l.caudal,
+          volumenLitros: l.volumenLitros,
+        },
+        l.anomalousSensors ?? [],
       );
-
-      const list = this.sensores();
-      const valOf = (id: string) => list.find((s) => s.id === id)?.valor ?? 0;
-
-      const logs = this.logsRecientes();
-      if (logs.length === 0 || now.getTime() - logs[0].hora.getTime() >= 900) {
-        const newLog: TelemetriaLog = {
-          hora: pkg.timestamp,
-          temperatura: valOf('temperatura'),
-          humedad: valOf('humedad'),
-          ph: valOf('ph'),
-          suelo: valOf('suelo'),
-          presion: valOf('presion'),
-          aire: valOf('aire'),
-          tds: valOf('tds'),
-          turbidez: valOf('turbidez'),
-          sedimento: valOf('sedimento'),
-          temp_liquido: valOf('temp_liquido'),
-          aguaAnalogico: valOf('agua'),
-          caudal: valOf('caudal'),
-          volumenLitros: this.volumenTotalLitros(),
-          estado: this.aiDiagnostic()?.is_anomaly ? 'anomalia' : 'normal',
-          anomalousSensors: this.aiDiagnostic()?.anomalous_sensors || [],
-        };
-        this.logsRecientes.update((l) => [newLog, ...l].slice(0, 100));
-      }
-    } catch (ex) {}
+    }
+    this.sensores.set(lista);
+    if (logs.length > 0) {
+      this.ultimoTimestampMs = logs[logs.length - 1].hora.getTime();
+    }
   }
 
-  reiniciarVolumen(onSuccess: () => void, onError: () => void) {
+  private ejecutarPasoSimulado(): void {
+    const ahora = new Date();
+    const { paquete, detalle } = this.motorSimulador.generarMuestra(this.escenarioSimulado(), ahora);
+    this.detalleIA.set(detalle);
+    const latenciaSimulada = Math.round(14 + Math.random() * 12);
+    this.alRecibir(paquete, latenciaSimulada);
+  }
+
+  // --- Carga inicial desde API -------------------------------------------------
+  private cargarHistorial(): void {
+    const url = `${this.apiUrl()}/api/telemetry/history?limit=${SERIE_MAX_PUNTOS}&horas=24&paso_seg=5`;
+    this.http
+      .get<HistorialApiRow[]>(url)
+      .pipe(timeout(TIMEOUT_HISTORIAL_MS))
+      .subscribe({
+        next: (rows) => {
+          if (!rows || rows.length === 0) return;
+          const historial = mapHistorialApi(rows);
+          this.serieHistorica.update((vivo) => fusionarHistorial(historial, vivo));
+          this.totalMuestras.set(this.serieHistorica().length);
+        },
+        error: () => undefined,
+      });
+  }
+
+  // --- Consulta periódica -----------------------------------------------------
+  private consultar(): void {
+    if (!this.activo) return;
+
+    if (this.modoSimulacion()) {
+      this.ejecutarPasoSimulado();
+      this.programarSiguiente();
+      return;
+    }
+
+    const inicio = performance.now();
+    this.http
+      .get<LatestApiResponse>(`${this.apiUrl()}/api/telemetry/latest`)
+      .pipe(
+        timeout(TIMEOUT_CONSULTA_MS),
+        finalize(() => this.programarSiguiente()),
+      )
+      .subscribe({
+        next: (res) => this.alRecibir(res, performance.now() - inicio),
+        error: () => this.alFallar(),
+      });
+  }
+
+  private programarSiguiente(): void {
+    if (!this.activo) return;
+    clearTimeout(this.pollTimer);
+    this.pollTimer = setTimeout(() => this.consultar(), this.intervaloMs());
+  }
+
+  private alRecibir(res: LatestApiResponse, latenciaMs: number): void {
+    this.fallos.set(0);
+    this.conectado.set(true);
+    this.latenciaMs.set(Math.round(latenciaMs));
+    this.ahora.set(Date.now());
+    if (!res?.timestamp) return;
+
+    const diag = mapDiagnostico(res);
+    this.aiDiagnostic.set(diag);
+    const hora = parseHoraApi(res.timestamp);
+    if (hora.getTime() === this.ultimoTimestampMs) return;
+    this.incorporarPaquete(res, hora, diag);
+  }
+
+  private alFallar(): void {
+    this.ahora.set(Date.now());
+    this.fallos.update((n) => n + 1);
+    if (this.fallos() >= FALLOS_PARA_OFFLINE) this.conectado.set(false);
+  }
+
+  private incorporarPaquete(res: LatestApiResponse, hora: Date, diag: DiagnosticoIA): void {
+    const deltaMs = this.ultimoTimestampMs ? hora.getTime() - this.ultimoTimestampMs : 5000;
+    const dtMin = Math.min(Math.max(deltaMs, 1000), MAX_DELTA_VOLUMEN_MS) / 60_000;
+    const volumen = +(this.volumenTotalLitros() + (res.caudal ?? 0) * dtMin).toFixed(3);
+    const pkg = mapLatestToPaquete(res, hora, volumen);
+
+    this.ultimoTimestampMs = hora.getTime();
+    this.ultimoPaqueteEn.set(Date.now());
+    this.volumenTotalLitros.set(volumen);
+    this.totalMuestras.update((n) => n + 1);
+    this.sensores.update((lista) => procesarSensores(lista, pkg, diag.anomalous_sensors));
+    this.serieHistorica.update((serie) => anexarFIFO(serie, paqueteToLog(pkg, diag)));
+  }
+
+  private resolverEstadoRed(segundosSinDatos: number | null, latenciaMs: number | null): EstadoRed {
+    if (this.fallos() >= FALLOS_PARA_OFFLINE) return 'offline';
+    if (latenciaMs === null) return 'conectando';
+    const sinDatos = (segundosSinDatos ?? 0) > SEGUNDOS_SIN_DATOS_DEGRADADO;
+    return sinDatos || latenciaMs > LATENCIA_DEGRADADA_MS ? 'degradado' : 'online';
+  }
+
+  // --- Acciones del supervisor (HU-21: Reiniciar Volumen) ---------------------
+  reiniciarVolumen(onSuccess?: () => void, onError?: () => void): void {
+    this.volumenTotalLitros.set(0);
+    if (this.modoSimulacion()) {
+      onSuccess?.();
+      return;
+    }
     this.sensoresUseCase.resetearVolumen().subscribe({
       next: () => {
         this.volumenTotalLitros.set(0);
-        onSuccess();
+        onSuccess?.();
       },
       error: () => {
         this.volumenTotalLitros.set(0);
-        onError();
+        onError?.();
       },
     });
   }
 
-  setIp(espIndex: number, ip: string) {
+  setApiUrl(url: string): void {
+    if (typeof localStorage !== 'undefined') localStorage.setItem('api_url', url);
+    this.apiUrl.set(url);
+  }
+
+  setIp(espIndex: number, ip: string): void {
     if (typeof localStorage !== 'undefined') localStorage.setItem(`esp32_${espIndex}_ip`, ip);
-    if (espIndex === 1) {
-      this.ipEsp1.set(ip);
-    } else if (espIndex === 2) {
-      this.ipEsp2.set(ip);
-    } else if (espIndex === 3) {
-      this.ipEsp3.set(ip);
-    }
+    if (espIndex === 1) this.ipEsp1.set(ip);
+    else if (espIndex === 2) this.ipEsp2.set(ip);
+    else if (espIndex === 3) this.ipEsp3.set(ip);
+  }
+
+  private getApiUrl(): string {
+    const porDefecto = 'http://localhost:8001';
+    return typeof localStorage !== 'undefined' ? localStorage.getItem('api_url') || porDefecto : porDefecto;
+  }
+
+  private getInitialIp(espIndex: number, defaultIp: string): string {
+    const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(`esp32_${espIndex}_ip`) : null;
+    return saved || defaultIp;
   }
 }

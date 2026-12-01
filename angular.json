@@ -26,7 +26,10 @@
               }
             ],
             "styles": ["src/material-theme.scss", "src/styles.css"],
-            "polyfills": ["zone.js"]
+            "polyfills": ["zone.js"],
+            "optimization": {
+              "fonts": false
+            }
           },
           "configurations": {
             "production": {

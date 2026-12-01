@@ -5,7 +5,7 @@ export const INITIAL_SENSORS: SensorData[] = [
   { 
     id: 'temperatura', 
     nombre: 'Temperatura Ambiente', 
-    subtitulo: 'Sensor Digital DHT22 (Pin 25)', 
+    subtitulo: 'Sensor Digital DHT22', 
     valor: 0, 
     unidad: '°C', 
     icono: 'thermostat', 
@@ -29,7 +29,7 @@ export const INITIAL_SENSORS: SensorData[] = [
   { 
     id: 'humedad', 
     nombre: 'Humedad Relativa', 
-    subtitulo: 'Sensor Digital DHT22 (Pin 25)', 
+    subtitulo: 'Sensor Digital DHT22', 
     valor: 0, 
     unidad: '%', 
     icono: 'water_drop', 
@@ -53,7 +53,7 @@ export const INITIAL_SENSORS: SensorData[] = [
   { 
     id: 'agua', 
     nombre: 'Nivel / Lluvia Bofedal', 
-    subtitulo: 'Rain Drop Sensor (Pin 32)', 
+    subtitulo: 'Rain Drop Sensor', 
     valor: 0, 
     unidad: 'ADC', 
     icono: 'water', 
@@ -77,7 +77,7 @@ export const INITIAL_SENSORS: SensorData[] = [
   { 
     id: 'suelo', 
     nombre: 'Humedad Suelo Bofedal', 
-    subtitulo: 'Capacitive Moisture (Pin 34)', 
+    subtitulo: 'Capacitive Moisture', 
     valor: 0, 
     unidad: 'ADC', 
     icono: 'grass', 
@@ -103,7 +103,7 @@ export const INITIAL_SENSORS: SensorData[] = [
   { 
     id: 'tds', 
     nombre: 'Pureza del Agua (TDS)', 
-    subtitulo: 'TDS Meter V1.0 (Pin 35)', 
+    subtitulo: 'TDS Meter V1.0', 
     valor: 0, 
     unidad: 'ppm', 
     icono: 'biotech', 
@@ -127,7 +127,7 @@ export const INITIAL_SENSORS: SensorData[] = [
   { 
     id: 'turbidez', 
     nombre: 'Nivel de Turbidez', 
-    subtitulo: 'Turbidity Sensor AO/DO (Pin 34)', 
+    subtitulo: 'Turbidity Sensor AO/DO', 
     valor: 0, 
     unidad: 'NTU', 
     icono: 'opacity', 
@@ -151,7 +151,7 @@ export const INITIAL_SENSORS: SensorData[] = [
   { 
     id: 'ph', 
     nombre: 'Nivel de pH del Agua', 
-    subtitulo: 'Sensor Analógico pH-4502C (Pin 35)', 
+    subtitulo: 'Sensor Analógico pH-4502C', 
     valor: 7, 
     unidad: 'pH', 
     icono: 'science', 
@@ -175,7 +175,7 @@ export const INITIAL_SENSORS: SensorData[] = [
   { 
     id: 'caudal', 
     nombre: 'Caudal de Flujo', 
-    subtitulo: 'YF-S201 Water Flow (Pin 25)', 
+    subtitulo: 'YF-S201 Water Flow', 
     valor: 0, 
     unidad: 'L/min', 
     icono: 'speed', 
@@ -225,7 +225,7 @@ export const INITIAL_SENSORS: SensorData[] = [
   { 
     id: 'aire', 
     nombre: 'Intensidad Luz Solar UV', 
-    subtitulo: 'CJMCU GUVA-S12SD (Pin 32)', 
+    subtitulo: 'CJMCU GUVA-S12SD', 
     valor: 0, 
     unidad: 'ADC', 
     icono: 'wb_sunny', 
@@ -249,7 +249,7 @@ export const INITIAL_SENSORS: SensorData[] = [
   { 
     id: 'sedimento', 
     nombre: 'Calidad de Aire / Sedimento', 
-    subtitulo: 'Sensor MQ135 (Pin 35)', 
+    subtitulo: 'Sensor MQ135', 
     valor: 0, 
     unidad: 'PPM', 
     icono: 'blur_on', 
@@ -273,7 +273,7 @@ export const INITIAL_SENSORS: SensorData[] = [
   { 
     id: 'temp_liquido', 
     nombre: 'Temperatura Líquido', 
-    subtitulo: 'Termistor NTC 10K (Pin 34)', 
+    subtitulo: 'Termistor NTC 10K', 
     valor: 0, 
     unidad: '°C', 
     icono: 'device_thermostat', 

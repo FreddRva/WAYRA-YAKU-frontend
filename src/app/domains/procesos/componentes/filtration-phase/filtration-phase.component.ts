@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { SensorData } from '../../../sensores/modelos/sensor.model';
 import { SensorCardComponent } from '../../../sensores/componentes/sensor-card/sensor-card.component';
+import { EficienciaRemocion } from '../../../../core/estado/eficiencia';
 
 @Component({
   selector: 'app-filtration-phase',
@@ -46,6 +47,7 @@ export class FiltrationPhaseComponent {
   @Input() phaseNumber!: number;
   @Input() conectado!: boolean;
   @Input() sensores!: SensorData[];
+  @Input() eficiencias?: readonly EficienciaRemocion[] = [];
   
   @Output() onAbrirEstadisticas = new EventEmitter<SensorData>();
 }

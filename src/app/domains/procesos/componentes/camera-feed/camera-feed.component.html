@@ -1,28 +1,98 @@
-<div class="relative w-full aspect-video rounded-xl overflow-hidden bg-[#000000] border border-[#262626] group">
-  <!-- Status Badge Overlay -->
-  <div class="absolute top-3 right-3 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full text-[10px] font-bold tracking-wider uppercase backdrop-blur-md"
-       [ngClass]="streamActual() ? 'bg-[#22c55e]/10 text-[#4ade80] border border-[#22c55e]/20' : 'bg-[#000000]/50 text-[#737373] border border-[#262626]'">
-    <span class="w-1.5 h-1.5 rounded-full" 
-          [ngClass]="streamActual() ? 'bg-[#22c55e] animate-pulse' : 'bg-[#525252]'"></span>
-    {{ streamActual() ? 'En Vivo' : 'Offline' }}
+<div #camContainer class="camera-surface relative w-full h-full min-h-[280px] rounded-xl overflow-hidden bg-[#060a10] border border-white/10 group flex flex-col justify-between select-none">
+  <!-- Status & Station Selector Overlay -->
+  <div class="relative z-20 flex items-center justify-between gap-2 px-3 py-2.5 bg-gradient-to-b from-black/85 to-transparent">
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button type="button" (click)="cambiarEstacion('apacheta')" title="Cámara 01 - Estación Cachi-Apacheta"
+        class="px-2 py-1 rounded-md text-[10px] font-mono font-semibold uppercase whitespace-nowrap transition-colors cursor-pointer"
+        [ngClass]="estacionActiva() === 'apacheta' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-black/60 text-slate-400 border border-white/10 hover:text-slate-100'">
+        CAM-01
+      </button>
+      <button type="button" (click)="cambiarEstacion('unsch')" title="Cámara 02 - Campus UNSCH"
+        class="px-2 py-1 rounded-md text-[10px] font-mono font-semibold uppercase whitespace-nowrap transition-colors cursor-pointer"
+        [ngClass]="estacionActiva() === 'unsch' ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40' : 'bg-black/60 text-slate-400 border border-white/10 hover:text-slate-100'">
+        CAM-02
+      </button>
+    </div>
+
+    <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold tracking-wide uppercase whitespace-nowrap bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
+      <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+      <span>REC · {{ horaActual() | date:'HH:mm:ss' }}</span>
+    </div>
   </div>
 
-  @if (streamActual()) {
-    <img [src]="streamActual()" alt="Stream en vivo" class="w-full h-full object-cover">
-  } @else {
-    <div class="absolute inset-0 flex flex-col items-center justify-center text-[#525252] gap-3">
-      <mat-icon class="!w-12 !h-12 !text-[48px] opacity-30">videocam_off</mat-icon>
-      <span class="text-[11px] font-medium tracking-widest uppercase text-[#737373]">Cámara Desconectada</span>
+  <!-- Main Feed Area -->
+  @if (recargando()) {
+    <div class="absolute inset-0 flex flex-col items-center justify-center bg-black/90 z-30 gap-2">
+      <div class="w-6 h-6 border-2 border-emerald-500/30 border-t-emerald-400 rounded-full animate-spin"></div>
+      <span class="text-[10px] font-mono text-emerald-300 uppercase tracking-widest">Sincronizando señal de video...</span>
     </div>
   }
 
-  <!-- Controls Overlay -->
-  <div class="absolute inset-0 bg-gradient-to-t from-[#000000]/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end justify-center pb-4 gap-4">
-    <button class="w-10 h-10 rounded-full bg-[#171717] border border-[#262626] text-[#f5f5f5] flex items-center justify-center hover:bg-[#262626] transition-colors" (click)="recargarStream()" matTooltip="Recargar">
-      <mat-icon class="!w-5 !h-5 !text-[20px]">refresh</mat-icon>
-    </button>
-    <button class="w-10 h-10 rounded-full bg-[#171717] border border-[#262626] text-[#f5f5f5] flex items-center justify-center hover:bg-[#262626] transition-colors" matTooltip="Pantalla Completa">
-      <mat-icon class="!w-5 !h-5 !text-[20px]">fullscreen</mat-icon>
-    </button>
+  @if (streamActual()) {
+    <img [src]="streamActual()" alt="Stream en vivo" class="absolute inset-0 w-full h-full object-cover">
+  } @else {
+    <!-- Simulación Visual de Cámara de Estación Hídrica (Reservorio y Tren de Filtrado en Vivo) -->
+    <div class="absolute inset-0 flex flex-col items-center justify-center p-4">
+      <svg viewBox="0 0 420 230" class="w-full h-full opacity-85" xmlns="http://www.w3.org/2000/svg">
+        <!-- Grid de telecámara -->
+        <line x1="0" y1="55" x2="420" y2="55" stroke="#1e293b" stroke-width="0.6" stroke-dasharray="3,3"/>
+        <line x1="0" y1="115" x2="420" y2="115" stroke="#1e293b" stroke-width="0.6" stroke-dasharray="3,3"/>
+        <line x1="0" y1="175" x2="420" y2="175" stroke="#1e293b" stroke-width="0.6" stroke-dasharray="3,3"/>
+        <line x1="140" y1="0" x2="140" y2="230" stroke="#1e293b" stroke-width="0.6" stroke-dasharray="3,3"/>
+        <line x1="280" y1="0" x2="280" y2="230" stroke="#1e293b" stroke-width="0.6" stroke-dasharray="3,3"/>
+
+        <!-- Reservorio de Entrada (Fase 01) -->
+        <rect x="28" y="62" width="105" height="115" rx="4" fill="#0b1528" stroke="#38bdf8" stroke-width="1.5"/>
+        <rect x="30" y="92" width="101" height="83" fill="#0284c7" opacity="0.35"/>
+        <path d="M 30 92 Q 55 86 80 92 T 131 92" fill="none" stroke="#38bdf8" stroke-width="2"/>
+        <text x="80" y="54" font-family="monospace" font-size="9" fill="#7dd3fc" text-anchor="middle">RESERVORIO F-01</text>
+
+        <!-- Tubería con flujo hacia Módulo de Filtración -->
+        <line x1="133" y1="135" x2="175" y2="135" stroke="#38bdf8" stroke-width="6"/>
+        <circle cx="154" cy="135" r="7" fill="#0f172a" stroke="#34d399" stroke-width="1.5"/>
+
+        <!-- Tanque de Filtración Central (Fase 02) -->
+        <rect x="175" y="48" width="90" height="129" rx="12" fill="#09191f" stroke="#10b981" stroke-width="1.8"/>
+        <line x1="177" y1="90" x2="263" y2="90" stroke="#10b981" stroke-width="1" stroke-dasharray="4,2"/>
+        <line x1="177" y1="125" x2="263" y2="125" stroke="#10b981" stroke-width="1" stroke-dasharray="4,2"/>
+        <rect x="177" y="91" width="86" height="33" fill="#10b981" opacity="0.2"/>
+        <text x="220" y="40" font-family="monospace" font-size="9" fill="#6ee7b7" text-anchor="middle">FILTRO F-02</text>
+
+        <!-- Tubería hacia Post-Filtración -->
+        <line x1="265" y1="135" x2="305" y2="135" stroke="#10b981" stroke-width="6"/>
+
+        <!-- Tanque Agua Tratada (Fase 03) -->
+        <rect x="305" y="68" width="88" height="109" rx="4" fill="#111226" stroke="#a855f7" stroke-width="1.5"/>
+        <rect x="307" y="96" width="84" height="79" fill="#38bdf8" opacity="0.28"/>
+        <text x="349" y="58" font-family="monospace" font-size="9" fill="#d8b4fe" text-anchor="middle">SALIDA F-03</text>
+
+        <!-- Mira central de cámara -->
+        <line x1="200" y1="115" x2="220" y2="115" stroke="#22c55e" stroke-width="0.8" opacity="0.6"/>
+        <line x1="210" y1="105" x2="210" y2="125" stroke="#22c55e" stroke-width="0.8" opacity="0.6"/>
+      </svg>
+    </div>
+  }
+
+  <!-- Telemetry HUD Footer & Controls -->
+  <div class="relative z-20 flex items-center justify-between gap-2 px-3 py-2.5 bg-gradient-to-t from-black/90 via-black/75 to-transparent">
+    <div class="flex flex-col font-mono min-w-0">
+      <span class="text-[10px] font-semibold text-slate-100 truncate">
+        {{ estacionActiva() === 'apacheta' ? 'ESTACIÓN CACHI-APACHETA (4,330 m)' : 'CENTRO DE CONTROL UNSCH' }}
+      </span>
+      <span class="text-[9px] text-emerald-400 truncate">
+        Volumen: {{ telemetry.volumenTotalLitros() | number:'1.1-1' }} L · Muestras: {{ telemetry.totalMuestras() }}
+      </span>
+    </div>
+
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button type="button" (click)="recargarStream()" title="Recargar señal de video"
+        class="w-7 h-7 rounded-lg bg-slate-800/90 border border-slate-600/60 text-slate-100 flex items-center justify-center hover:bg-slate-700 transition-colors cursor-pointer">
+        <mat-icon class="!w-4 !h-4 !text-[16px]">refresh</mat-icon>
+      </button>
+      <button type="button" (click)="maximizarCamara()" title="Pantalla Completa"
+        class="w-7 h-7 rounded-lg bg-slate-800/90 border border-slate-600/60 text-slate-100 flex items-center justify-center hover:bg-slate-700 transition-colors cursor-pointer">
+        <mat-icon class="!w-4 !h-4 !text-[16px]">fullscreen</mat-icon>
+      </button>
+    </div>
   </div>
 </div>

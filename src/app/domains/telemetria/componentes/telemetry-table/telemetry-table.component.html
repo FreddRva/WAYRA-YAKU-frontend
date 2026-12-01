@@ -16,8 +16,8 @@
 
       <button
         (click)="activeTab = 'logs'"
-        class="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-mono font-bold tracking-wider transition-all"
-        [ngClass]="activeTab === 'logs' ? 'bg-purple-500/20 text-purple-400 border border-purple-500/40 shadow-[0_0_15px_rgba(168,85,247,0.2)]' : 'bg-white/5 text-white/50 border border-transparent hover:text-white hover:bg-white/10'"
+        class="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-mono font-bold tracking-wider transition-all cursor-pointer"
+        [ngClass]="activeTab === 'logs' ? 'bg-slate-100 text-slate-900 border border-white/20' : 'bg-white/5 text-white/50 border border-transparent hover:text-white hover:bg-white/10'"
       >
         <mat-icon class="!w-4 !h-4 !text-[16px]">list_alt</mat-icon>
         REGISTRO DE FLUJO EN VIVO (LOGS)
@@ -26,10 +26,10 @@
 
     <div class="flex items-center gap-3">
       @if (auth.currentUser()) {
-        <div class="flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[10px] font-mono">
-          <span class="w-1.5 h-1.5 rounded-full" [ngClass]="auth.isSupervisor() ? 'bg-amber-400' : 'bg-sky-400'"></span>
-          <span class="text-white/80 font-bold">{{ auth.currentUser()?.username | uppercase }}</span>
-          <span class="text-white/40">({{ auth.currentUser()?.role | uppercase }})</span>
+        <div class="flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[10px] font-mono user-role-badge">
+          <span class="w-1.5 h-1.5 rounded-full" [ngClass]="auth.isMantenimiento() ? 'bg-amber-500' : 'bg-sky-500'"></span>
+          <span class="text-white/90 font-bold">{{ auth.currentUser()?.username | uppercase }}</span>
+          <span class="text-white/50">({{ auth.roleLabel() | uppercase }})</span>
         </div>
       }
       <div class="text-[10px] font-mono text-white/40 hidden md:block">
@@ -114,44 +114,94 @@
 
   <!-- VISTA 2: REGISTRO DE FLUJO EN VIVO (LOGS) -->
   @if (activeTab === 'logs') {
+    <!-- Filtros rápidos en memoria -->
+    <div class="flex flex-wrap items-center gap-3">
+      <div class="flex items-center gap-1 bg-black/40 border border-white/5 rounded-xl p-1" role="group" aria-label="Filtrar por severidad">
+        <button type="button" (click)="setSeveridad('todos')"
+          class="text-[10px] font-bold font-mono px-3 py-1.5 rounded-lg transition-colors"
+          [ngClass]="severidad() === 'todos' ? 'bg-white text-black' : 'text-white/50 hover:text-white hover:bg-white/10'">TODAS</button>
+        <button type="button" (click)="setSeveridad('anomalias')"
+          class="text-[10px] font-bold font-mono px-3 py-1.5 rounded-lg transition-colors"
+          [ngClass]="severidad() === 'anomalias' ? 'bg-red-500/20 text-red-300 border border-red-500/40' : 'text-white/50 hover:text-white hover:bg-white/10'">SOLO ANOMALÍAS</button>
+      </div>
+
+      <label class="flex items-center gap-2 text-[10px] font-bold text-white/40 uppercase tracking-widest">
+        Sensor
+        <select #sel (change)="setSensor(sel.value)" [value]="sensorSeleccionado()"
+          class="bg-black/60 text-white/80 border border-white/10 rounded-lg px-2 py-1.5 text-[11px] normal-case tracking-normal outline-none focus:border-sky-500/60">
+          <option value="todos">Todos los sensores</option>
+          @for (s of sensores; track s.id) {
+            <option [value]="s.id">{{ s.nombre }}</option>
+          }
+        </select>
+      </label>
+
+      @if (hayFiltros()) {
+        <button type="button" (click)="limpiarFiltros()" class="text-[10px] font-mono font-bold text-sky-300 hover:text-sky-200 underline underline-offset-2">
+          Limpiar filtros
+        </button>
+      }
+
+      <span class="ml-auto text-[10px] font-mono text-white/40">
+        {{ filasVisibles().length }} mostradas · {{ coincidencias().length }} coinciden · {{ totalAnalizadas() }} en memoria
+      </span>
+    </div>
+
     <div class="max-h-[380px] overflow-y-auto w-full">
       <table class="w-full text-left border-collapse whitespace-nowrap">
         <thead class="sticky top-0 bg-[#0a0a0a] z-10 shadow-[0_1px_0_0_#262626]">
           <tr class="text-[10px] uppercase font-medium text-[#737373] tracking-widest">
             <th class="py-3 px-4 font-normal">HORA</th>
+            <th class="py-3 px-4 font-normal">ESTADO</th>
             <th class="py-3 px-4 font-normal">TEMP</th>
             <th class="py-3 px-4 font-normal">HUMEDAD</th>
             <th class="py-3 px-4 font-normal">PH</th>
+            <th class="py-3 px-4 font-normal">TURBIDEZ</th>
+            <th class="py-3 px-4 font-normal">TDS (PPM)</th>
+            <th class="py-3 px-4 font-normal">CAUDAL</th>
+            <th class="py-3 px-4 font-normal">T. LÍQUIDO</th>
             <th class="py-3 px-4 font-normal">SUELO (ADC)</th>
             <th class="py-3 px-4 font-normal">PRESIÓN</th>
             <th class="py-3 px-4 font-normal">AIRE (PPM)</th>
-            <th class="py-3 px-4 font-normal">TDS (PPM)</th>
+            <th class="py-3 px-4 font-normal">SEDIMENTO</th>
             <th class="py-3 px-4 font-normal">NIVEL</th>
-            <th class="py-3 px-4 font-normal">CAUDAL</th>
             <th class="py-3 px-4 font-normal">VOLUMEN</th>
           </tr>
         </thead>
         <tbody class="text-xs text-[#d4d4d4] divide-y divide-[#262626]/50">
-          @for (log of logs; track log.hora.getTime()) {
-            <tr class="hover:bg-[#171717]/80 transition-colors">
+          @for (log of filasVisibles(); track log.hora.getTime()) {
+            <tr class="hover:bg-[#171717]/80 transition-colors" [ngClass]="{ 'bg-red-500/[0.04]': log.estado === 'anomalia' }">
               <td class="py-3 px-4 text-[#737373] font-mono">{{ log.hora | date:'HH:mm:ss' }}</td>
+              <td class="py-3 px-4">
+                @if (log.estado === 'anomalia') {
+                  <span class="px-2 py-0.5 rounded text-[10px] font-bold font-mono bg-red-500/15 text-red-300 border border-red-500/30"
+                        [title]="(log.anomalousSensors ?? []).join(', ')">ANOMALÍA</span>
+                } @else {
+                  <span class="px-2 py-0.5 rounded text-[10px] font-bold font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">NORMAL</span>
+                }
+              </td>
               <td class="py-3 px-4 text-[#fb923c] font-mono">{{ log.temperatura | number:'1.1-1' }}°</td>
               <td class="py-3 px-4 text-[#4ade80] font-mono">{{ log.humedad | number:'1.1-1' }}%</td>
               <td class="py-3 px-4 font-mono">{{ log.ph | number:'1.1-2' }}</td>
+              <td class="py-3 px-4 font-mono">{{ log.turbidez | number:'1.1-1' }}</td>
+              <td class="py-3 px-4 text-[#c084fc] font-mono">{{ log.tds | number:'1.1-1' }}</td>
+              <td class="py-3 px-4 text-[#38bdf8] font-mono">{{ log.caudal | number:'1.2-2' }} L/m</td>
+              <td class="py-3 px-4 font-mono">{{ log.temp_liquido | number:'1.1-1' }}°</td>
               <td class="py-3 px-4 font-mono">{{ log.suelo | number:'1.0-0' }}</td>
               <td class="py-3 px-4 font-mono">{{ log.presion | number:'1.0-1' }}</td>
               <td class="py-3 px-4 font-mono">{{ log.aire }}</td>
-              <td class="py-3 px-4 text-[#c084fc] font-mono">{{ log.tds | number:'1.1-1' }}</td>
+              <td class="py-3 px-4 font-mono">{{ log.sedimento | number:'1.0-1' }}</td>
               <td class="py-3 px-4 font-mono">{{ log.aguaAnalogico }}</td>
-              <td class="py-3 px-4 text-[#38bdf8] font-mono">{{ log.caudal | number:'1.2-2' }} L/m</td>
               <td class="py-3 px-4 text-[#38bdf8] font-mono font-medium">{{ log.volumenLitros | number:'1.3-3' }} L</td>
             </tr>
           } @empty {
             <tr>
-              <td colspan="11" class="py-12 text-center text-[#737373]">
+              <td colspan="15" class="py-12 text-center text-[#737373]">
                 <div class="flex flex-col items-center justify-center gap-2">
-                  <mat-icon class="text-[#404040]">hourglass_empty</mat-icon>
-                  <span class="text-[11px] uppercase tracking-widest font-medium">Esperando flujos de datos...</span>
+                  <mat-icon class="text-[#404040]">{{ hayFiltros() ? 'filter_alt_off' : 'hourglass_empty' }}</mat-icon>
+                  <span class="text-[11px] uppercase tracking-widest font-medium">
+                    {{ hayFiltros() ? 'Ningún registro coincide con los filtros' : 'Esperando flujos de datos...' }}
+                  </span>
                 </div>
               </td>
             </tr>

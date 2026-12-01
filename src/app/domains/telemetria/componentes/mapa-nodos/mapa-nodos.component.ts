@@ -1,6 +1,5 @@
 import {
   Component,
-  OnInit,
   OnDestroy,
   ElementRef,
   ViewChild,
@@ -18,51 +17,45 @@ import { CameraFeedComponent } from '../../../procesos/componentes/camera-feed/c
   imports: [CommonModule, MatIconModule, CameraFeedComponent],
   template: `
     <div
-      class="relative w-full h-full transition-all duration-700 ease-out flex flex-col bg-[#050505] rounded-xl border overflow-hidden shadow-lg"
-      [ngClass]="
-        vistaActual === 'camara'
-          ? 'min-h-[450px] border-emerald-500/40 shadow-[0_0_30px_rgba(16,185,129,0.15)]'
-          : 'min-h-[300px] border-[#262626]'
-      "
+      class="relative w-full h-full min-h-[340px] flex flex-col bg-[#0b0f14] rounded-xl border border-white/10 overflow-hidden camera-surface"
     >
+      <!-- Conmutador superior Mapa GIS vs Cámara en Vivo -->
+      <div class="relative z-30 flex items-center justify-between gap-2 px-3 py-2 bg-[#11161d] border-b border-white/10">
+        <div class="flex items-center gap-1 bg-[#0b0f14] p-0.5 rounded-lg border border-white/10 shrink-0">
+          <button
+            type="button"
+            (click)="cerrarCamara()"
+            class="px-2.5 py-1 rounded-md text-[10px] font-mono font-semibold uppercase whitespace-nowrap transition-colors cursor-pointer"
+            [ngClass]="vistaActual === 'mapa' ? 'bg-slate-100 text-slate-900' : 'text-slate-400 hover:text-slate-100'"
+          >
+            Mapa GIS
+          </button>
+          <button
+            type="button"
+            (click)="abrirCamara()"
+            class="px-2.5 py-1 rounded-md text-[10px] font-mono font-semibold uppercase whitespace-nowrap transition-colors cursor-pointer"
+            [ngClass]="vistaActual === 'camara' ? 'bg-emerald-500 text-slate-950' : 'text-slate-400 hover:text-slate-100'"
+          >
+            Cámara
+          </button>
+        </div>
+        <span class="text-[10px] font-mono text-emerald-400 whitespace-nowrap shrink-0">4,330 m s.n.m.</span>
+      </div>
+
+      <!-- Vista Mapa Leaflet (HU-44) -->
       <div
-        class="absolute inset-0 w-full h-full transition-all duration-700 ease-out"
-        [ngClass]="
-          vistaActual === 'mapa'
-            ? 'opacity-100 scale-100'
-            : 'opacity-0 scale-95 pointer-events-none'
-        "
+        class="relative flex-1 w-full min-h-[290px] transition-all duration-500"
+        [ngClass]="vistaActual === 'mapa' ? 'block' : 'hidden'"
       >
         <div #mapContainer class="absolute inset-0 w-full h-full z-0"></div>
-        <div
-          class="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-transparent to-transparent pointer-events-none z-10"
-        ></div>
       </div>
 
-      <div
-        *ngIf="vistaActual === 'camara'"
-        class="absolute inset-0 w-full h-full bg-[#030303] flex flex-col z-50 animate-camera-reveal"
-      >
-        <button
-          (click)="cerrarCamara()"
-          class="absolute top-3 left-3 z-[60] text-slate-300 hover:text-white flex items-center gap-1.5 text-[10px] uppercase font-bold tracking-wider px-3 py-1.5 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/10 transition-colors cursor-pointer shadow-lg shadow-black/50"
-        >
-          <mat-icon class="!text-[14px] !w-[14px] !h-[14px]">arrow_back</mat-icon> Volver al Mapa
-        </button>
-
-        <div
-          class="absolute bottom-4 left-4 z-[60] flex items-center gap-2 px-3 py-1.5 rounded-lg bg-black/60 backdrop-blur-md border border-white/5 pointer-events-none"
-        >
-          <mat-icon class="text-emerald-500 !text-[16px] !w-[16px] !h-[16px]">videocam</mat-icon>
-          <span class="text-xs font-medium text-white/90">Estación UNSCH</span>
+      <!-- Vista Cámara en Vivo (HU-46, HU-47, HU-48) -->
+      @if (vistaActual === 'camara') {
+        <div class="relative flex-1 w-full min-h-[290px] bg-[#030303] flex flex-col z-20">
+          <app-camera-feed class="flex-1 w-full h-full [&>div]:rounded-none [&>div]:border-none"></app-camera-feed>
         </div>
-
-        <div class="flex-1 w-full h-full relative overflow-hidden bg-black">
-          <app-camera-feed
-            class="absolute inset-0 w-full h-full animate-camera-lens [&>div]:rounded-none [&>div]:border-none"
-          ></app-camera-feed>
-        </div>
-      </div>
+      }
     </div>
   `,
   styles: [
@@ -79,36 +72,6 @@ import { CameraFeedComponent } from '../../../procesos/componentes/camera-feed/c
       ::ng-deep .leaflet-tile-pane {
         filter: invert(100%) hue-rotate(180deg) brightness(85%) contrast(110%) grayscale(20%);
       }
-
-      @keyframes reveal {
-        from {
-          opacity: 0;
-          backdrop-filter: blur(10px);
-        }
-        to {
-          opacity: 1;
-          backdrop-filter: blur(0px);
-        }
-      }
-
-      @keyframes lensScale {
-        from {
-          transform: scale(1.1);
-          opacity: 0;
-        }
-        to {
-          transform: scale(1);
-          opacity: 1;
-        }
-      }
-
-      .animate-camera-reveal {
-        animation: reveal 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-      }
-
-      .animate-camera-lens {
-        animation: lensScale 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-      }
     `,
   ],
 })
@@ -120,11 +83,8 @@ export class MapaNodosComponent implements AfterViewInit, OnDestroy {
   constructor(private zone: NgZone) {}
 
   ngAfterViewInit() {
-    // 1. Cabecera de Cuenca Cachi-Apacheta (Estación de Sensores y Filtración a 4,330 msnm)
     const apachetaLat = -13.3500;
     const apachetaLng = -74.6800;
-
-    // 2. Campus UNSCH (Centro de Recepción y Supervisión)
     const unschLat = -13.161041;
     const unschLng = -74.224673;
 
@@ -135,7 +95,6 @@ export class MapaNodosComponent implements AfterViewInit, OnDestroy {
       maxZoom: 19,
     }).addTo(this.map);
 
-    // Icono Estación de Telemetría Apacheta
     const apachetaIcon = L.divIcon({
       className: 'custom-node-marker',
       html: `
@@ -154,7 +113,6 @@ export class MapaNodosComponent implements AfterViewInit, OnDestroy {
       iconAnchor: [22, 22],
     });
 
-    // Icono UNSCH Base
     const unschIcon = L.divIcon({
       className: 'custom-node-marker',
       html: `
@@ -175,7 +133,6 @@ export class MapaNodosComponent implements AfterViewInit, OnDestroy {
     const markerApacheta = L.marker([apachetaLat, apachetaLng], { icon: apachetaIcon }).addTo(this.map);
     const markerUnsch = L.marker([unschLat, unschLng], { icon: unschIcon }).addTo(this.map);
 
-    // Enlace de telemetría por satélite (Starlink)
     L.polyline([[apachetaLat, apachetaLng], [unschLat, unschLng]], {
       color: '#10b981',
       weight: 2,
@@ -183,23 +140,13 @@ export class MapaNodosComponent implements AfterViewInit, OnDestroy {
       opacity: 0.7
     }).addTo(this.map);
 
-    // Ajustar vista para abarcar ambos puntos
     this.map.fitBounds([
       [apachetaLat, apachetaLng],
       [unschLat, unschLng]
-    ], { padding: [40, 40] });
+    ], { padding: [35, 35] });
 
-    markerApacheta.on('click', () => {
-      this.zone.run(() => {
-        this.abrirCamara();
-      });
-    });
-
-    markerUnsch.on('click', () => {
-      this.zone.run(() => {
-        this.abrirCamara();
-      });
-    });
+    markerApacheta.on('click', () => this.zone.run(() => this.abrirCamara()));
+    markerUnsch.on('click', () => this.zone.run(() => this.abrirCamara()));
   }
 
   abrirCamara() {
@@ -208,6 +155,7 @@ export class MapaNodosComponent implements AfterViewInit, OnDestroy {
 
   cerrarCamara() {
     this.vistaActual = 'mapa';
+    setTimeout(() => this.map?.invalidateSize(), 100);
   }
 
   ngOnDestroy() {
