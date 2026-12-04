@@ -10,6 +10,7 @@ import { SensorKpisComponent } from '../sensor-kpis/sensor-kpis.component';
 import { getAccentColor } from '../grafico-sensor/grafico-sensor.utils';
 import { calcularEstadisticas, extraerPuntos } from '../grafico-sensor/grafico-datos.utils';
 import { AuthService } from '../../../../core/servicios/auth.service';
+import { MaintenanceService, SensorMaintenanceRecord } from '../../../../core/servicios/maintenance.service';
 
 export interface SensorStatsData {
   sensorId: string;
@@ -30,10 +31,15 @@ const VENTANA_KPI_MS = 60 * 60 * 1000;
 })
 export class SensorStatsDialogComponent {
   readonly auth = inject(AuthService);
+  readonly maint = inject(MaintenanceService);
   sensor!: SensorData;
   min = 0;
   max = 0;
   avg = 0;
+
+  get maintInfo(): SensorMaintenanceRecord | undefined {
+    return this.maint.sensores().find((m) => m.sensor_id === this.data.sensorId);
+  }
 
   get aiData(): DiagnosticoIA | null {
     return this.data.aiSignal ? this.data.aiSignal() : null;

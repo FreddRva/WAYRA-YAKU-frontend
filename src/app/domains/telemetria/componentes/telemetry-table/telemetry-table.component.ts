@@ -39,7 +39,7 @@ export class TelemetryTableComponent implements OnInit {
   @Input({ required: true }) totalMuestras = 0;
   @Input() sensores: SensorData[] = [];
 
-  activeTab: 'logs' | 'inventario' = 'inventario';
+  activeTab: 'logs' | 'inventario' = 'logs';
 
   readonly severidad = signal<FiltroSeveridad>('todos');
   readonly sensorSeleccionado = signal<string>('todos');
@@ -50,11 +50,7 @@ export class TelemetryTableComponent implements OnInit {
   readonly totalAnalizadas = computed(() => this.logsSig().length);
 
   ngOnInit() {
-    if (this.auth.isMantenimiento()) {
-      this.activeTab = 'inventario';
-    } else if (!this.auth.canViewMaintenance()) {
-      this.activeTab = 'logs';
-    }
+    this.activeTab = 'logs';
   }
 
   setSeveridad(valor: FiltroSeveridad): void {
