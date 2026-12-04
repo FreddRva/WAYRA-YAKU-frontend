@@ -22,6 +22,10 @@ import {
 } from '../estado/telemetria.mapper';
 import { calcularEficiencias } from '../estado/eficiencia';
 import { calcularPronosticoOperativo } from '../estado/pronostico-operativo';
+import {
+  PronosticoHistorico,
+  calcularPronosticoHistoricoLocal,
+} from '../estado/pronostico-historico';
 import { DetalleCalculoIA, EscenarioSimulacion, MotorSimuladorIA } from '../estado/simulador-ia';
 
 /** Cadencia real de los nodos ESP32 (un paquete cada ~5 s). */
@@ -41,6 +45,7 @@ export class TelemetryStateService {
   private readonly motorSimulador = new MotorSimuladorIA();
 
   private pollTimer?: ReturnType<typeof setTimeout>;
+  private forecastTimer?: ReturnType<typeof setInterval>;
   private activo = false;
   private ultimoTimestampMs = 0;
 
@@ -94,6 +99,10 @@ export class TelemetryStateService {
   readonly pronosticoOperativo = computed(() =>
     calcularPronosticoOperativo(this.serieHistorica(), this.aiDiagnostic()),
   );
+  private readonly forecastServidor = signal<PronosticoHistorico | null>(null);
+  readonly pronosticoHistorico = computed<PronosticoHistorico>(
+    () => this.forecastServidor() ?? calcularPronosticoHistoricoLocal(this.serieHistorica()),
+  );
 
   // --- Configuración persistida -----------------------------------------------
   readonly ipEsp1 = signal(this.getInitialIp(1, '192.168.1.75'));
@@ -110,6 +119,8 @@ export class TelemetryStateService {
     if (!this.modoSimulacion()) {
       this.cargarHistorial();
     }
+    this.cargarPronosticoHistorico();
+    this.forecastTimer = setInterval(() => this.cargarPronosticoHistorico(), 5 * 60_000);
     this.consultar();
   }
 
@@ -123,6 +134,10 @@ export class TelemetryStateService {
   detener(): void {
     this.activo = false;
     clearTimeout(this.pollTimer);
+    if (this.forecastTimer) {
+      clearInterval(this.forecastTimer);
+      this.forecastTimer = undefined;
+    }
   }
 
   // --- Control interactivo del Simulador e IA ----------------------------------
@@ -197,6 +212,21 @@ export class TelemetryStateService {
   }
 
   // --- Carga inicial desde API -------------------------------------------------
+  cargarPronosticoHistorico(): void {
+    const url = `${this.apiUrl()}/api/telemetry/forecast`;
+    this.http
+      .get<PronosticoHistorico>(url)
+      .pipe(timeout(TIMEOUT_HISTORIAL_MS))
+      .subscribe({
+        next: (data) => {
+          if (data && Array.isArray(data.pronostico_dias) && data.pronostico_dias.length > 0) {
+            this.forecastServidor.set({ ...data, fuente: 'servidor' });
+          }
+        },
+        error: () => undefined,
+      });
+  }
+
   private cargarHistorial(): void {
     const url = `${this.apiUrl()}/api/telemetry/history?limit=${SERIE_MAX_PUNTOS}&horas=24&paso_seg=5`;
     this.http

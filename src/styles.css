@@ -243,6 +243,17 @@ html.light-theme app-pronostico-operativo .text-slate-400 {
 html.light-theme app-pronostico-operativo .scada-subhead {
   background-color: #f8fafc !important;
 }
+html.light-theme app-pronostico-operativo .scada-tabs {
+  background-color: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+}
+html.light-theme app-pronostico-operativo .scada-tab-active {
+  background-color: #0f172a !important;
+  color: #ffffff !important;
+}
+html.light-theme app-pronostico-operativo table thead {
+  background: transparent !important;
+}
 html.light-theme app-pronostico-operativo .divide-white\/\[0\.08\] > :not(:first-child),
 html.light-theme app-pronostico-operativo .divide-white\/\[0\.06\] > :not(:first-child),
 html.light-theme app-pronostico-operativo .border-white\/\[0\.08\],
