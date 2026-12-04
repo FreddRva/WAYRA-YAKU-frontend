@@ -54,15 +54,31 @@ const META_SENSOR: Record<string, { nombre: string; fase: CodigoFase; accion: st
   temp_liquido: { nombre: 'Temperatura Líquido', fase: 'FASE 03', accion: 'Controlar estabilidad térmica del agua tratada en líneas de distribución.' },
 };
 
-/** Calcula la pendiente lineal en unidades por hora sobre una ventana reciente. */
+/**
+ * Calcula la pendiente lineal en unidades/hora sobre una ventana amplia,
+ * amortiguada cuando el lapso real es corto (< 15 min) para no amplificar
+ * el micro-ruido de muestreo cada 5 s.
+ */
 function pendientePorHora(
   ventana: readonly TelemetriaLog[],
   selector: (l: TelemetriaLog) => number,
+  deltaMinimoReal = 0,
 ): number {
-  if (ventana.length < 4) return 0;
+  if (ventana.length < 6) return 0;
   const t0 = ventana[0].hora.getTime();
+  const tFin = ventana[ventana.length - 1].hora.getTime();
+  const spanHoras = (tFin - t0) / 3_600_000;
+  if (spanHoras < 1 / 60) return 0; // menos de 1 minuto de historia
+
   const xs = ventana.map((l) => (l.hora.getTime() - t0) / 3_600_000);
   const ys = ventana.map(selector);
+
+  // Comparar media del primer tercio vs último tercio para filtrar picos aislados
+  const tercio = Math.max(2, Math.floor(ys.length / 3));
+  const inicioProm = ys.slice(0, tercio).reduce((a, b) => a + b, 0) / tercio;
+  const finProm = ys.slice(-tercio).reduce((a, b) => a + b, 0) / tercio;
+  if (Math.abs(finProm - inicioProm) < deltaMinimoReal) return 0;
+
   const n = xs.length;
   const mx = xs.reduce((a, b) => a + b, 0) / n;
   const my = ys.reduce((a, b) => a + b, 0) / n;
@@ -74,7 +90,9 @@ function pendientePorHora(
     sxy += dx * (ys[i] - my);
   }
   if (sxx < 1e-6) return 0;
-  return sxy / sxx;
+
+  const pesoEstabilidad = Math.min(1, spanHoras / 0.25); // 100% peso a partir de 15 min reales
+  return (sxy / sxx) * pesoEstabilidad;
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -123,18 +141,18 @@ export function calcularPronosticoOperativo(
   }
 
   const ultimo = serie[serie.length - 1];
-  const ventana = serie.slice(-30);
+  const ventana = serie.slice(-120);
   const anomalos = new Set<string>(diagnostico?.anomalous_sensors ?? ultimo.anomalousSensors ?? []);
 
-  // Pendientes físicas amortiguadas (unidades/hora)
-  const dTempH = clamp(pendientePorHora(ventana, (l) => l.temperatura), -4.5, 4.5);
-  const dTempLiqH = clamp(pendientePorHora(ventana, (l) => l.temp_liquido), -3.5, 3.5);
-  const dPresionH = clamp(pendientePorHora(ventana, (l) => l.presion), -4.0, 4.0);
-  const dTurbidezH = clamp(pendientePorHora(ventana, (l) => l.turbidez), -25, 25);
-  const dCaudalH = clamp(pendientePorHora(ventana, (l) => l.caudal), -12, 12);
+  // Pendientes físicas amortiguadas (unidades/hora) con umbral de cambio físico real
+  const dTempH = clamp(pendientePorHora(ventana, (l) => l.temperatura, 0.35), -3.0, 3.0);
+  const dTempLiqH = clamp(pendientePorHora(ventana, (l) => l.temp_liquido, 0.3), -2.5, 2.5);
+  const dPresionH = clamp(pendientePorHora(ventana, (l) => l.presion, 0.35), -3.5, 3.5);
+  const dTurbidezH = clamp(pendientePorHora(ventana, (l) => l.turbidez, 0.4), -20, 20);
+  const dCaudalH = clamp(pendientePorHora(ventana, (l) => l.caudal, 0.5), -10, 10);
 
   const horaLocal = ahora.getHours();
-  const enfriamientoNocturno = horaLocal >= 19 || horaLocal <= 6 ? -1.4 : 0;
+  const enfriamientoNocturno = horaLocal >= 20 || horaLocal <= 5 ? -0.6 : 0;
   const tempProyectada2h = +(ultimo.temperatura + dTempH * 1.2 + enfriamientoNocturno).toFixed(1);
 
   const recomendaciones: RecomendacionOperativa[] = [];
@@ -468,39 +486,45 @@ export function calcularPronosticoOperativo(
     });
   }
 
-  // Si alguna fase no generó alertas y el total es bajo, emitir directivas de continuidad por las 3 fases
-  if (recomendaciones.length === 0) {
-    recomendaciones.push(
-      {
-        id: 'ok-f1',
-        fase: 'FASE 01',
-        nivel: 'optimo',
-        horizonte: 'Turno actual',
-        titulo: 'Captación y entorno de entrada en régimen normal',
-        detalle: `Temperatura en ${ultimo.temperatura.toFixed(1)} °C (proyección +2 h: ${tempProyectada2h.toFixed(1)} °C), humedad ${ultimo.humedad.toFixed(0)}% y bofedal estable sin indicios de lluvia o helada.`,
-      },
-      {
-        id: 'ok-f2',
-        fase: 'FASE 02',
-        nivel: 'optimo',
-        horizonte: 'Turno actual',
-        titulo: 'Mantener régimen actual de filtración principal',
-        detalle: `Cumplimiento íntegro de norma ECA-Agua (pH ${ultimo.ph.toFixed(2)}, turbidez ${ultimo.turbidez.toFixed(1)} NTU, TDS ${ultimo.tds.toFixed(0)} ppm) con flujo continuo de ${ultimo.caudal.toFixed(1)} L/min.`,
-      },
-      {
-        id: 'ok-f3',
-        fase: 'FASE 03',
-        nivel: 'optimo',
-        horizonte: 'Próximas 2 h',
-        titulo: 'Almacenamiento y salida en condiciones estables',
-        detalle: `Agua tratada a ${ultimo.temp_liquido.toFixed(1)} °C, ambiente de caseta limpio (${ultimo.sedimento.toFixed(0)} PPM) y condición barométrica favorable (${etiquetaViento.toLowerCase()}).`,
-      },
-    );
-  } else {
-    // Ordenar siempre por severidad: crítico -> preventivo -> óptimo
-    const peso: Record<NivelAlertaOperativa, number> = { critico: 0, preventivo: 1, optimo: 2 };
-    recomendaciones.sort((a, b) => peso[a.nivel] - peso[b.nivel]);
+  // Garantizar que las 3 Fases siempre tengan al menos una directiva/confirmación visible
+  const tieneF1 = recomendaciones.some((r) => r.fase === 'FASE 01');
+  const tieneF2 = recomendaciones.some((r) => r.fase === 'FASE 02');
+  const tieneF3 = recomendaciones.some((r) => r.fase === 'FASE 03');
+
+  if (!tieneF1) {
+    recomendaciones.push({
+      id: 'ok-f1',
+      fase: 'FASE 01',
+      nivel: 'optimo',
+      horizonte: 'Turno actual',
+      titulo: 'Captación y entorno de entrada en régimen normal',
+      detalle: `Temperatura en ${ultimo.temperatura.toFixed(1)} °C (proyección +2 h: ${tempProyectada2h.toFixed(1)} °C), humedad ${ultimo.humedad.toFixed(0)}% y bofedal estable sin indicios de lluvia o helada.`,
+    });
   }
+  if (!tieneF2) {
+    recomendaciones.push({
+      id: 'ok-f2',
+      fase: 'FASE 02',
+      nivel: 'optimo',
+      horizonte: 'Turno actual',
+      titulo: 'Mantener régimen actual de filtración principal',
+      detalle: `Cumplimiento íntegro de norma ECA-Agua (pH ${ultimo.ph.toFixed(2)}, turbidez ${ultimo.turbidez.toFixed(1)} NTU, TDS ${ultimo.tds.toFixed(0)} ppm) con flujo continuo de ${ultimo.caudal.toFixed(1)} L/min.`,
+    });
+  }
+  if (!tieneF3) {
+    recomendaciones.push({
+      id: 'ok-f3',
+      fase: 'FASE 03',
+      nivel: 'optimo',
+      horizonte: 'Próximas 2 h',
+      titulo: 'Almacenamiento y salida en condiciones estables',
+      detalle: `Agua tratada a ${ultimo.temp_liquido.toFixed(1)} °C, ambiente de caseta limpio (${ultimo.sedimento.toFixed(0)} PPM) y condición barométrica favorable (${etiquetaViento.toLowerCase()}).`,
+    });
+  }
+
+  // Ordenar siempre por severidad: crítico -> preventivo -> óptimo (y luego por fase)
+  const peso: Record<NivelAlertaOperativa, number> = { critico: 0, preventivo: 1, optimo: 2 };
+  recomendaciones.sort((a, b) => peso[a.nivel] - peso[b.nivel] || a.fase.localeCompare(b.fase));
 
   const metricasTodas = [...fase01.metricas, ...fase02.metricas, ...fase03.metricas];
   const sensoresEnAlerta = metricasTodas.filter((m) => m.nivel !== 'optimo').length;
