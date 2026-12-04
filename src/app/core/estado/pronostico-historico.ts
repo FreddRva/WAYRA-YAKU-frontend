@@ -23,6 +23,10 @@ export interface PronosticoDia {
   turbidez_est: number;
   ph_est: number;
   tds_est: number;
+  caudal_est?: number;
+  temp_agua_est?: number;
+  uv_est?: number;
+  sedimento_est?: number;
   riesgo: NivelAlertaOperativa;
   estado_filtro: string;
 }
@@ -43,6 +47,7 @@ export interface PronosticoHistorico {
     ph_proyectado: number;
     tds_proyectado: number;
     caudal_actual: number;
+    caudal_proyectado?: number;
     dias_para_retrolavado: number;
     resumen: string;
   };
@@ -55,6 +60,17 @@ export interface PronosticoHistorico {
     temp_min_7d: number;
     prob_helada_max_7d: number;
     temp_agua_actual: number;
+    humedad_actual?: number;
+    suelo_actual?: number;
+    resumen: string;
+  };
+  post_filtracion_7d?: {
+    nivel: NivelAlertaOperativa;
+    temp_agua_min_7d: number;
+    presion_actual: number;
+    tendencia_presion: string;
+    uv_max_7d: number;
+    sedimento_max_7d: number;
     resumen: string;
   };
   estacional: {
@@ -90,8 +106,8 @@ function clamp(v: number, lo: number, hi: number): number {
 }
 
 /**
- * Genera una proyección local instantánea mientras responde GET /api/telemetry/forecast
- * usando exactamente la misma climatología histórica de Cachi-Apacheta + las lecturas actuales.
+ * Genera una proyección local instantánea de los 12 sensores (3 Fases) mientras responde
+ * GET /api/telemetry/forecast, usando la misma climatología real de Cachi-Apacheta.
  */
 export function calcularPronosticoHistoricoLocal(serie: readonly TelemetriaLog[]): PronosticoHistorico {
   const ahora = new Date();
@@ -107,10 +123,14 @@ export function calcularPronosticoHistoricoLocal(serie: readonly TelemetriaLog[]
   const tempAct = ult?.temperatura ?? 15.0;
   const humAct = ult?.humedad ?? 65.0;
   const lluviaAct = ult?.aguaAnalogico ?? 1600;
+  const sueloAct = ult?.suelo ?? 2150;
   const turbAct = ult?.turbidez ?? 2.2;
   const phAct = ult?.ph ?? 7.15;
   const tdsAct = ult?.tds ?? 150;
   const caudalAct = ult?.caudal ?? 17.8;
+  const presAct = ult?.presion ?? 731.8;
+  const uvAct = ult?.aire ?? 520;
+  const sedAct = ult?.sedimento ?? 7.0;
   const tempLiqAct = ult?.temp_liquido ?? 14.5;
 
   const histMedio = (estAct.temp_min_prom + estAct.temp_max_prom) / 2;
@@ -126,23 +146,30 @@ export function calcularPronosticoHistoricoLocal(serie: readonly TelemetriaLog[]
     const f = new Date(ahora.getTime() + offset * 86_400_000);
     const estDia = CLIMATOLOGIA_CACHI[f.getMonth() + 1];
     const peso = Math.max(0.25, 1.0 - (offset - 1) * 0.12);
+    // Transición suave hacia el próximo mes a medida que avanzan los 7 días
+    const fracMes = (offset - 1) / 30;
+    const lluviaBase = estDia.dias_lluvia_pct * (1 - fracMes) + estSig.dias_lluvia_pct * fracMes;
 
     const tMin = +(estDia.temp_min_prom + offsetTemp * peso * 0.55).toFixed(1);
     const tMax = +Math.max(tMin + 4.5, estDia.temp_max_prom + offsetTemp * peso * 0.55).toFixed(1);
-    const probLluvia = Math.round(clamp(estDia.dias_lluvia_pct + bonusLluvia * peso, 5, 95));
+    const probLluvia = Math.round(clamp(lluviaBase + bonusLluvia * peso, 5, 95));
     const probHelada = Math.round(clamp(estDia.noches_helada_pct + (tMin <= 1.5 ? 20 : -8 * peso), 2, 92));
 
     const cargaNtu = Math.max(0, (probLluvia - 45) / 50) * 1.5;
     const turbEst = +clamp(turbAct + cargaNtu, 0.8, 16.0).toFixed(1);
     const phEst = +clamp(phAct - (probLluvia >= 65 ? 0.08 : 0), 6.2, 8.6).toFixed(2);
     const tdsEst = Math.round(clamp(tdsAct + (probLluvia >= 65 ? 16 : 0), 60, 1200));
+    const caudalEst = +clamp(caudalAct + (probLluvia >= 70 ? 0.5 : -0.15 * (offset / 7)), 4.0, 26.0).toFixed(1);
+    const tempAguaEst = +clamp(tempLiqAct + (tMin - estAct.temp_min_prom) * 0.15, 1.5, 28.0).toFixed(1);
+    const uvEst = Math.round(clamp(uvAct * peso + 1150 * (1 - peso) * (probLluvia >= 65 ? 0.8 : 1.05), 100, 3800));
+    const sedEst = +clamp(sedAct + (probLluvia >= 65 ? 4.0 : 1.0) * (offset / 7), 2.0, 120.0).toFixed(1);
 
     let riesgo: NivelAlertaOperativa = 'optimo';
     let estadoFiltro = 'Filtrado estable';
     if (turbEst > 5.0) {
       riesgo = 'critico';
       estadoFiltro = 'Retrolavado requerido';
-    } else if (tMin <= 0.5) {
+    } else if (tMin <= 0.5 || tempAguaEst <= 4.0) {
       riesgo = 'critico';
       estadoFiltro = 'Resguardo por helada';
     } else if (turbEst > 3.6 || probLluvia >= 65) {
@@ -165,6 +192,10 @@ export function calcularPronosticoHistoricoLocal(serie: readonly TelemetriaLog[]
       turbidez_est: turbEst,
       ph_est: phEst,
       tds_est: tdsEst,
+      caudal_est: caudalEst,
+      temp_agua_est: tempAguaEst,
+      uv_est: uvEst,
+      sedimento_est: sedEst,
       riesgo,
       estado_filtro: estadoFiltro,
     });
@@ -175,6 +206,9 @@ export function calcularPronosticoHistoricoLocal(serie: readonly TelemetriaLog[]
   const minTemp7d = Math.min(...pronostico_dias.map((d) => d.temp_min));
   const maxLluvia72h = Math.max(...pronostico_dias.slice(0, 3).map((d) => d.prob_lluvia));
   const maxHelada7d = Math.max(...pronostico_dias.map((d) => d.prob_helada));
+  const minTempAgua7d = Math.min(...pronostico_dias.map((d) => d.temp_agua_est ?? tempLiqAct));
+  const maxUv7d = Math.max(...pronostico_dias.map((d) => d.uv_est ?? uvAct));
+  const maxSed7d = Math.max(...pronostico_dias.map((d) => d.sedimento_est ?? sedAct));
 
   const diasRetrolavado =
     turbAct > 5.0 || caudalAct < 11.5
@@ -194,6 +228,13 @@ export function calcularPronosticoHistoricoLocal(serie: readonly TelemetriaLog[]
       ? `En ${estAnt.mes_nombre} hubo ${estAnt.noches_helada_pct}% de noches con helada; en ${estAct.mes_nombre} marca ${estAct.noches_helada_pct}% y ${verboHel} ${estSig.noches_helada_pct}% en ${estSig.mes_nombre}.`
       : `Tras ${estAnt.mes_nombre} (${estAnt.dias_lluvia_pct}% días con lluvia, ${estAnt.noches_helada_pct}% helada), ${estAct.mes_nombre} registra ${estAct.dias_lluvia_pct}% pluvial y ${verboLlu} ${estSig.dias_lluvia_pct}% en ${estSig.mes_nombre}.`;
 
+  const nivelPost: NivelAlertaOperativa =
+    minTempAgua7d <= 4.0 || maxSed7d > 50
+      ? 'critico'
+      : minTempAgua7d <= 7.0 || maxUv7d > 3000 || maxSed7d > 25
+        ? 'preventivo'
+        : 'optimo';
+
   return {
     generado_en: ahora.toISOString(),
     fuente: 'local',
@@ -210,6 +251,7 @@ export function calcularPronosticoHistoricoLocal(serie: readonly TelemetriaLog[]
       ph_proyectado: manana.ph_est,
       tds_proyectado: manana.tds_est,
       caudal_actual: +caudalAct.toFixed(1),
+      caudal_proyectado: manana.caudal_est,
       dias_para_retrolavado: diasRetrolavado,
       resumen:
         maxLluvia72h >= 60
@@ -225,7 +267,18 @@ export function calcularPronosticoHistoricoLocal(serie: readonly TelemetriaLog[]
       temp_min_7d: minTemp7d,
       prob_helada_max_7d: maxHelada7d,
       temp_agua_actual: +tempLiqAct.toFixed(1),
+      humedad_actual: Math.round(humAct),
+      suelo_actual: Math.round(sueloAct),
       resumen: `Mañana: ${manana.prob_lluvia}% prob. de lluvia y mínima de ${manana.temp_min} °C (máx. ${manana.temp_max} °C). Mínima prevista en 7 días: ${minTemp7d} °C.`,
+    },
+    post_filtracion_7d: {
+      nivel: nivelPost,
+      temp_agua_min_7d: minTempAgua7d,
+      presion_actual: +presAct.toFixed(1),
+      tendencia_presion: 'Estable',
+      uv_max_7d: maxUv7d,
+      sedimento_max_7d: maxSed7d,
+      resumen: `Agua tratada estable (~${minTempAgua7d} °C mín.), presión ${presAct.toFixed(1)} hPa, UV máx. ${maxUv7d} ADC y caseta limpia (≤ ${maxSed7d} PPM).`,
     },
     estacional: {
       nivel: nivelEstacional,

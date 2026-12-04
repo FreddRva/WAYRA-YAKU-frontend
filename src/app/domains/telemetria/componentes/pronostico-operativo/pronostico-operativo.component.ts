@@ -24,7 +24,7 @@ type VistaEvaluacion = 'realtime' | 'proyeccion';
             </h2>
             <span class="hidden md:inline text-white/15">|</span>
             <span class="hidden md:inline text-[11px] font-mono text-slate-400 truncate">
-              {{ vista() === 'realtime' ? pronostico.resumenEjecutivo : 'Proyección a 7 días y régimen mensual · Cachi-Apacheta' }}
+              {{ vista() === 'realtime' ? pronostico.resumenEjecutivo : 'Proyección a 7 días (12 sensores · 3 fases) y régimen mensual' }}
             </span>
           </div>
 
@@ -137,16 +137,53 @@ type VistaEvaluacion = 'realtime' | 'proyeccion';
 
           </div>
         } @else if (historico) {
-          <!-- VISTA 2: PROYECCIÓN MULTIDIARIA (7 DÍAS) Y PATRÓN ESTACIONAL MENSUAL -->
+          <!-- VISTA 2: PROYECCIÓN MULTIDIARIA DE LAS 3 FASES (12/12 SENSORES) + PATRÓN MENSUAL -->
           <div class="divide-y divide-white/[0.08]">
 
-            <!-- FRANJA SUPERIOR: 3 BLOQUES DE ANÁLISIS PREDICTIVO -->
+            <!-- FRANJA SUPERIOR: PROYECCIÓN 7 DÍAS POR CADA UNA DE LAS 3 FASES -->
             <div class="grid grid-cols-1 lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x divide-white/[0.08]">
-              <!-- 1. PROYECCIÓN DE FILTRACIÓN (7 DÍAS) -->
+              <!-- FASE 01: PRE-FILTRACIÓN Y CLIMA (4 SENSORES) -->
               <div class="px-5 py-4 flex flex-col gap-2.5">
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-[10px] font-mono font-semibold uppercase tracking-[0.1em] text-slate-300">
-                    Filtración de Agua (Próximos 7 días)
+                    Fase 01 · Captación y Clima (7d)
+                  </span>
+                  <span class="text-[10px] font-mono font-semibold uppercase" [ngClass]="textoNivel(historico.clima_72h.nivel)">
+                    {{ historico.clima_72h.nivel === 'optimo' ? 'ESTABLE' : historico.clima_72h.nivel === 'preventivo' ? 'VIGILAR' : 'ALTO' }}
+                  </span>
+                </div>
+                <dl class="m-0 grid grid-cols-3 gap-2 font-mono text-[11px] tabular-nums">
+                  <div>
+                    <dt class="text-[9px] text-slate-500 uppercase">Lluvia Mañana</dt>
+                    <dd class="m-0 font-semibold mt-0.5"
+                        [ngClass]="historico.clima_72h.prob_lluvia_manana >= 65 ? 'text-amber-300' : 'text-slate-100'">
+                      {{ historico.clima_72h.prob_lluvia_manana }}%
+                    </dd>
+                  </div>
+                  <div>
+                    <dt class="text-[9px] text-slate-500 uppercase">Mín. 7 días</dt>
+                    <dd class="m-0 font-semibold mt-0.5"
+                        [ngClass]="historico.clima_72h.temp_min_7d <= 1.0 ? 'text-red-400' : historico.clima_72h.temp_min_7d <= 3.5 ? 'text-amber-300' : 'text-slate-100'">
+                      {{ historico.clima_72h.temp_min_7d | number:'1.1-1' }} °C
+                    </dd>
+                  </div>
+                  <div>
+                    <dt class="text-[9px] text-slate-500 uppercase">Hum. / Suelo</dt>
+                    <dd class="m-0 text-slate-100 font-semibold mt-0.5">
+                      {{ historico.clima_72h.humedad_actual ?? 65 }}% · {{ historico.clima_72h.suelo_actual ?? 2150 }}
+                    </dd>
+                  </div>
+                </dl>
+                <p class="m-0 text-[12px] text-slate-400 leading-relaxed">
+                  {{ historico.clima_72h.resumen }}
+                </p>
+              </div>
+
+              <!-- FASE 02: FILTRADO PRINCIPAL (4 SENSORES) -->
+              <div class="px-5 py-4 flex flex-col gap-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[10px] font-mono font-semibold uppercase tracking-[0.1em] text-slate-300">
+                    Fase 02 · Filtrado Principal (7d)
                   </span>
                   <span class="text-[10px] font-mono font-semibold uppercase" [ngClass]="textoNivel(historico.filtracion_7d.nivel)">
                     {{ historico.filtracion_7d.nivel === 'optimo' ? 'ESTABLE' : historico.filtracion_7d.nivel === 'preventivo' ? 'PREVENTIVO' : 'ACCIÓN' }}
@@ -154,12 +191,16 @@ type VistaEvaluacion = 'realtime' | 'proyeccion';
                 </div>
                 <dl class="m-0 grid grid-cols-3 gap-2 font-mono text-[11px] tabular-nums">
                   <div>
-                    <dt class="text-[9px] text-slate-500 uppercase">Turb. Máx. 7d</dt>
-                    <dd class="m-0 text-slate-100 font-semibold mt-0.5">{{ historico.filtracion_7d.turbidez_max_7d | number:'1.1-1' }} NTU</dd>
+                    <dt class="text-[9px] text-slate-500 uppercase">Turb. / Caudal</dt>
+                    <dd class="m-0 text-slate-100 font-semibold mt-0.5">
+                      {{ historico.filtracion_7d.turbidez_max_7d | number:'1.1-1' }} · {{ historico.filtracion_7d.caudal_proyectado ?? historico.filtracion_7d.caudal_actual | number:'1.1-1' }}
+                    </dd>
                   </div>
                   <div>
                     <dt class="text-[9px] text-slate-500 uppercase">pH / TDS Est.</dt>
-                    <dd class="m-0 text-slate-100 font-semibold mt-0.5">{{ historico.filtracion_7d.ph_proyectado | number:'1.2-2' }} · {{ historico.filtracion_7d.tds_proyectado }}</dd>
+                    <dd class="m-0 text-slate-100 font-semibold mt-0.5">
+                      {{ historico.filtracion_7d.ph_proyectado | number:'1.2-2' }} · {{ historico.filtracion_7d.tds_proyectado }}
+                    </dd>
                   </div>
                   <div>
                     <dt class="text-[9px] text-slate-500 uppercase">Retrolavado</dt>
@@ -174,74 +215,71 @@ type VistaEvaluacion = 'realtime' | 'proyeccion';
                 </p>
               </div>
 
-              <!-- 2. LLUVIA Y HELADA (MAÑANA / 72 H) -->
+              <!-- FASE 03: POST-FILTRACIÓN Y SALIDA (4 SENSORES) -->
               <div class="px-5 py-4 flex flex-col gap-2.5">
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-[10px] font-mono font-semibold uppercase tracking-[0.1em] text-slate-300">
-                    Lluvia y Helada (Mañana / 72 h)
+                    Fase 03 · Post-Filtración (7d)
                   </span>
-                  <span class="text-[10px] font-mono font-semibold uppercase" [ngClass]="textoNivel(historico.clima_72h.nivel)">
-                    {{ historico.clima_72h.nivel === 'optimo' ? 'MODERADO' : historico.clima_72h.nivel === 'preventivo' ? 'VIGILAR' : 'ALTO' }}
+                  <span class="text-[10px] font-mono font-semibold uppercase"
+                        [ngClass]="textoNivel(historico.post_filtracion_7d?.nivel ?? 'optimo')">
+                    {{ (historico.post_filtracion_7d?.nivel ?? 'optimo') === 'optimo' ? 'ESTABLE' : (historico.post_filtracion_7d?.nivel === 'preventivo' ? 'VIGILAR' : 'ALERTA') }}
                   </span>
                 </div>
                 <dl class="m-0 grid grid-cols-3 gap-2 font-mono text-[11px] tabular-nums">
                   <div>
-                    <dt class="text-[9px] text-slate-500 uppercase">Lluvia Mañana</dt>
-                    <dd class="m-0 font-semibold mt-0.5"
-                        [ngClass]="historico.clima_72h.prob_lluvia_manana >= 65 ? 'text-amber-300' : 'text-slate-100'">
-                      {{ historico.clima_72h.prob_lluvia_manana }}%
+                    <dt class="text-[9px] text-slate-500 uppercase">Agua / Pres.</dt>
+                    <dd class="m-0 text-slate-100 font-semibold mt-0.5">
+                      {{ historico.post_filtracion_7d?.temp_agua_min_7d ?? historico.clima_72h.temp_agua_actual | number:'1.1-1' }}° · {{ historico.post_filtracion_7d?.presion_actual ?? 731.8 | number:'1.0-0' }}
                     </dd>
                   </div>
                   <div>
-                    <dt class="text-[9px] text-slate-500 uppercase">Mín. Mañana</dt>
-                    <dd class="m-0 text-slate-100 font-semibold mt-0.5">{{ historico.clima_72h.temp_min_manana | number:'1.1-1' }} °C</dd>
+                    <dt class="text-[9px] text-slate-500 uppercase">Solar UV Máx.</dt>
+                    <dd class="m-0 text-slate-100 font-semibold mt-0.5">
+                      {{ historico.post_filtracion_7d?.uv_max_7d ?? 1100 }} ADC
+                    </dd>
                   </div>
                   <div>
-                    <dt class="text-[9px] text-slate-500 uppercase">Mín. 7 días</dt>
+                    <dt class="text-[9px] text-slate-500 uppercase">Aire / Sed.</dt>
                     <dd class="m-0 font-semibold mt-0.5"
-                        [ngClass]="historico.clima_72h.temp_min_7d <= 1.0 ? 'text-red-400' : historico.clima_72h.temp_min_7d <= 3.5 ? 'text-amber-300' : 'text-slate-100'">
-                      {{ historico.clima_72h.temp_min_7d | number:'1.1-1' }} °C
+                        [ngClass]="(historico.post_filtracion_7d?.sedimento_max_7d ?? 8) > 25 ? 'text-amber-300' : 'text-slate-100'">
+                      ≤ {{ historico.post_filtracion_7d?.sedimento_max_7d ?? 10 | number:'1.0-1' }} PPM
                     </dd>
                   </div>
                 </dl>
                 <p class="m-0 text-[12px] text-slate-400 leading-relaxed">
-                  {{ historico.clima_72h.resumen }}
+                  {{ historico.post_filtracion_7d?.resumen ?? 'Condiciones de almacenamiento y salida dentro de parámetros estables.' }}
                 </p>
               </div>
+            </div>
 
-              <!-- 3. RÉGIMEN ESTACIONAL (MES ANTERIOR -> ACTUAL -> PRÓXIMO) -->
-              <div class="px-5 py-4 flex flex-col gap-2.5">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-[10px] font-mono font-semibold uppercase tracking-[0.1em] text-slate-300">
-                    Comparativa Mensual Histórica
-                  </span>
-                  <span class="text-[10px] font-mono text-slate-500 uppercase">
-                    {{ historico.estacional.mes_actual.regimen }}
-                  </span>
-                </div>
-                <div class="grid grid-cols-3 gap-2 font-mono text-[10px] tabular-nums">
-                  @for (mes of [historico.estacional.mes_anterior, historico.estacional.mes_actual, historico.estacional.mes_siguiente]; track mes.mes_num; let idx = $index) {
-                    <div class="pt-1 border-t"
-                         [ngClass]="idx === 1 ? 'border-slate-300/60' : 'border-white/[0.08]'">
-                      <span class="block text-[9px] uppercase" [ngClass]="idx === 1 ? 'text-slate-100 font-semibold' : 'text-slate-500'">
-                        {{ mes.mes_nombre.slice(0, 3) }} {{ idx === 0 ? '(ant.)' : idx === 1 ? '(act.)' : '(sig.)' }}
-                      </span>
-                      <span class="block text-slate-200 mt-0.5">Hel. {{ mes.noches_helada_pct }}%</span>
-                      <span class="block text-slate-400">Llu. {{ mes.dias_lluvia_pct }}%</span>
-                    </div>
-                  }
-                </div>
-                <p class="m-0 text-[12px] text-slate-400 leading-relaxed">
-                  {{ historico.estacional.resumen }}
-                </p>
+            <!-- FRANJA INTERMEDIA: COMPARATIVA MENSUAL HISTÓRICA (MES ANTERIOR · ACTUAL · PRÓXIMO) -->
+            <div class="px-5 py-3.5 grid grid-cols-1 xl:grid-cols-12 gap-4 items-center bg-white/[0.01] scada-subhead">
+              <div class="xl:col-span-5 flex flex-wrap items-center gap-4 font-mono text-[11px] tabular-nums">
+                <span class="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400 shrink-0">
+                  Régimen Mensual
+                </span>
+                @for (mes of [historico.estacional.mes_anterior, historico.estacional.mes_actual, historico.estacional.mes_siguiente]; track mes.mes_num; let idx = $index) {
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[10px] uppercase" [ngClass]="idx === 1 ? 'text-slate-100 font-bold' : 'text-slate-500'">
+                      {{ mes.mes_nombre.slice(0, 3) }}:
+                    </span>
+                    <span class="text-slate-300">Hel. {{ mes.noches_helada_pct }}%</span>
+                    <span class="text-slate-500">/</span>
+                    <span class="text-slate-300">Llu. {{ mes.dias_lluvia_pct }}%</span>
+                  </div>
+                }
               </div>
+              <p class="m-0 xl:col-span-7 text-[12px] text-slate-400 leading-snug">
+                {{ historico.estacional.resumen }}
+              </p>
             </div>
 
             <!-- TABLA COMPACTA DE PROYECCIÓN DIARIA (PRÓXIMOS 7 DÍAS) -->
             <div class="overflow-x-auto">
               <div class="px-5 py-2.5 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2 bg-white/[0.015] scada-subhead">
                 <span class="text-[10px] font-mono font-semibold uppercase tracking-[0.12em] text-slate-400">
-                  Pronóstico Diario Integrado (Clima y Filtración · Próximos 7 días)
+                  Pronóstico Diario Integrado (12 Sensores · Fases 01, 02 y 03 · Próximos 7 días)
                 </span>
                 <span class="text-[10px] font-mono text-slate-500 tabular-nums">
                   Base histórica: {{ historico.base_historica.registros_historicos | number }} registros horarios + {{ historico.base_historica.dias_recientes_bd }} día(s) recientes en BD
@@ -253,10 +291,10 @@ type VistaEvaluacion = 'realtime' | 'proyeccion';
                   <tr class="border-b border-white/[0.08] text-[10px] text-slate-500 uppercase tracking-wider">
                     <th class="py-2.5 px-5 font-semibold">Día</th>
                     <th class="py-2.5 px-3 font-semibold">Temp. Mín / Máx</th>
-                    <th class="py-2.5 px-3 font-semibold">Prob. Lluvia</th>
-                    <th class="py-2.5 px-3 font-semibold">Prob. Helada</th>
-                    <th class="py-2.5 px-3 font-semibold">Turbidez Est.</th>
+                    <th class="py-2.5 px-3 font-semibold">Lluvia / Helada</th>
+                    <th class="py-2.5 px-3 font-semibold">Turb. / Caudal</th>
                     <th class="py-2.5 px-3 font-semibold">pH / TDS Est.</th>
+                    <th class="py-2.5 px-3 font-semibold">Agua / Sed.</th>
                     <th class="py-2.5 px-5 font-semibold text-right">Impacto en Filtración</th>
                   </tr>
                 </thead>
@@ -270,20 +308,22 @@ type VistaEvaluacion = 'realtime' | 'proyeccion';
                         </span>
                         / {{ d.temp_max | number:'1.1-1' }} °C
                       </td>
-                      <td class="py-2.5 px-3 whitespace-nowrap"
-                          [ngClass]="d.prob_lluvia >= 65 ? 'text-amber-300 font-semibold' : 'text-slate-300'">
-                        {{ d.prob_lluvia }}%
+                      <td class="py-2.5 px-3 whitespace-nowrap">
+                        <span [ngClass]="d.prob_lluvia >= 65 ? 'text-amber-300 font-semibold' : 'text-slate-300'">{{ d.prob_lluvia }}%</span>
+                        <span class="text-slate-500"> / </span>
+                        <span [ngClass]="d.prob_helada >= 50 ? 'text-red-400 font-semibold' : d.prob_helada >= 30 ? 'text-amber-300' : 'text-slate-400'">{{ d.prob_helada }}%</span>
                       </td>
-                      <td class="py-2.5 px-3 whitespace-nowrap"
-                          [ngClass]="d.prob_helada >= 50 ? 'text-red-400 font-semibold' : d.prob_helada >= 30 ? 'text-amber-300' : 'text-slate-400'">
-                        {{ d.prob_helada }}%
-                      </td>
-                      <td class="py-2.5 px-3 whitespace-nowrap"
-                          [ngClass]="d.turbidez_est > 5.0 ? 'text-red-400 font-semibold' : d.turbidez_est > 3.6 ? 'text-amber-300' : 'text-slate-200'">
-                        {{ d.turbidez_est | number:'1.1-1' }} NTU
+                      <td class="py-2.5 px-3 whitespace-nowrap">
+                        <span [ngClass]="d.turbidez_est > 5.0 ? 'text-red-400 font-semibold' : d.turbidez_est > 3.6 ? 'text-amber-300' : 'text-slate-200'">
+                          {{ d.turbidez_est | number:'1.1-1' }} NTU
+                        </span>
+                        <span class="text-slate-500"> · {{ d.caudal_est ?? historico.filtracion_7d.caudal_actual | number:'1.1-1' }} L/m</span>
                       </td>
                       <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">
                         {{ d.ph_est | number:'1.2-2' }} · {{ d.tds_est }} ppm
+                      </td>
+                      <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">
+                        {{ d.temp_agua_est ?? historico.clima_72h.temp_agua_actual | number:'1.1-1' }}° · {{ d.sedimento_est ?? 8 | number:'1.0-1' }} PPM
                       </td>
                       <td class="py-2.5 px-5 text-right whitespace-nowrap">
                         <span class="px-2 py-0.5 rounded-[3px] border text-[10px] font-semibold uppercase tracking-wider"
