@@ -21,6 +21,7 @@ import {
   parseHoraApi,
 } from '../estado/telemetria.mapper';
 import { calcularEficiencias } from '../estado/eficiencia';
+import { calcularPronosticoOperativo } from '../estado/pronostico-operativo';
 import { DetalleCalculoIA, EscenarioSimulacion, MotorSimuladorIA } from '../estado/simulador-ia';
 
 /** Cadencia real de los nodos ESP32 (un paquete cada ~5 s). */
@@ -90,6 +91,9 @@ export class TelemetryStateService {
     this.totalMuestras();
     return calcularEficiencias(this.serieHistorica(), Date.now());
   });
+  readonly pronosticoOperativo = computed(() =>
+    calcularPronosticoOperativo(this.serieHistorica(), this.aiDiagnostic()),
+  );
 
   // --- Configuración persistida -----------------------------------------------
   readonly ipEsp1 = signal(this.getInitialIp(1, '192.168.1.75'));

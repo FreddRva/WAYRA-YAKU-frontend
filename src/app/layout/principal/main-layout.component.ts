@@ -13,6 +13,7 @@ import { SensorStatsDialogComponent, SensorStatsData } from '../../domains/senso
 import { SensorData } from '../../domains/sensores/modelos/sensor.model';
 import { MapaNodosComponent } from '../../domains/telemetria/componentes/mapa-nodos/mapa-nodos.component';
 import { MaintenanceDashboardComponent } from '../../domains/sensores/componentes/maintenance-dashboard/maintenance-dashboard.component';
+import { PronosticoOperativoComponent } from '../../domains/telemetria/componentes/pronostico-operativo/pronostico-operativo.component';
 
 @Component({
   selector: 'app-main-layout',
@@ -25,7 +26,8 @@ import { MaintenanceDashboardComponent } from '../../domains/sensores/componente
     MatDialogModule,
     MatIconModule,
     MapaNodosComponent,
-    MaintenanceDashboardComponent
+    MaintenanceDashboardComponent,
+    PronosticoOperativoComponent
   ],
   templateUrl: './main-layout.component.html'
 })

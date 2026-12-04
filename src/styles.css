@@ -215,23 +215,53 @@ html.light-theme .user-role-badge {
   color: #0f172a !important;
 }
 
-/* Mantenimiento legible en Tema Claro */
+/* Mantenimiento y Pronóstico Operativo legibles en Tema Claro */
 html.light-theme app-maintenance-dashboard .bg-\[\#0d1218\],
-html.light-theme app-maintenance-dashboard .bg-\[\#11161d\] {
+html.light-theme app-maintenance-dashboard .bg-\[\#11161d\],
+html.light-theme app-pronostico-operativo .bg-\[\#0d1218\],
+html.light-theme app-pronostico-operativo .bg-\[\#11161d\] {
   background-color: #f8fafc !important;
   border-color: #e2e8f0 !important;
 }
-html.light-theme app-maintenance-dashboard .bg-\[\#0b0f14\] {
+html.light-theme app-maintenance-dashboard .bg-\[\#0b0f14\],
+html.light-theme app-pronostico-operativo .bg-\[\#0b0f14\] {
   background-color: #e2e8f0 !important;
   border-color: #cbd5e1 !important;
 }
 html.light-theme app-maintenance-dashboard .text-slate-100,
-html.light-theme app-maintenance-dashboard .text-slate-200 {
+html.light-theme app-maintenance-dashboard .text-slate-200,
+html.light-theme app-pronostico-operativo .text-slate-100,
+html.light-theme app-pronostico-operativo .text-slate-200 {
   color: #0f172a !important;
 }
 html.light-theme app-maintenance-dashboard .text-slate-300,
-html.light-theme app-maintenance-dashboard .text-slate-400 {
+html.light-theme app-maintenance-dashboard .text-slate-400,
+html.light-theme app-pronostico-operativo .text-slate-300,
+html.light-theme app-pronostico-operativo .text-slate-400 {
   color: #475569 !important;
+}
+html.light-theme app-pronostico-operativo .scada-subhead {
+  background-color: #f8fafc !important;
+}
+html.light-theme app-pronostico-operativo .divide-white\/\[0\.08\] > :not(:first-child),
+html.light-theme app-pronostico-operativo .divide-white\/\[0\.06\] > :not(:first-child),
+html.light-theme app-pronostico-operativo .border-white\/\[0\.08\],
+html.light-theme app-pronostico-operativo .border-white\/\[0\.06\] {
+  border-color: #e2e8f0 !important;
+}
+html.light-theme app-pronostico-operativo .text-emerald-300,
+html.light-theme app-pronostico-operativo .text-emerald-400 {
+  color: #047857 !important;
+}
+html.light-theme app-pronostico-operativo .text-amber-300 {
+  color: #b45309 !important;
+}
+html.light-theme app-pronostico-operativo .text-red-300,
+html.light-theme app-pronostico-operativo .text-red-400 {
+  color: #b91c1c !important;
+}
+html.light-theme app-pronostico-operativo .text-sky-300 {
+  color: #0369a1 !important;
 }
 
 /* Mantener contraste alto en monitores de cámara/mapa incluso en Tema Claro */

@@ -54,6 +54,11 @@ export interface ResumenVentana extends Estadisticas {
     p95Referencia: number;
     etiqueta: string;
   } | null;
+  proyeccion?: {
+    valor: number;
+    horizonteMin: number;
+    tendencia: 'ascenso' | 'descenso' | 'estable';
+  } | null;
 }
 
 @Component({
@@ -121,7 +126,7 @@ export class GraficoSensorComponent {
       ruidoMin: ruidoMinimo(datos.principal, rangoSensor),
       noNegativo: this.sensor.min >= 0,
     });
-    const resumen = this.calcularResumen(serie, datos);
+    const resumen = this.calcularResumen(serie, datos, ia.series, ventana);
     this.resumen.set(resumen);
     const opciones = construirOpciones(
       { sensor: this.sensor, comparado, ventana, capas, seguirVivo, eficiencia: resumen?.eficiencia },
@@ -141,7 +146,12 @@ export class GraficoSensorComponent {
     };
   }
 
-  private calcularResumen(serie: readonly TelemetriaLog[], datos: DatosGrafico): ResumenVentana | null {
+  private calcularResumen(
+    serie: readonly TelemetriaLog[],
+    datos: DatosGrafico,
+    seriesIA: readonly unknown[],
+    ventana: ConfigVentana,
+  ): ResumenVentana | null {
     if (datos.principal.length === 0) return null;
     const ultimo = datos.principal[datos.principal.length - 1];
     const limite = limiteNormativo(this.sensor.id);
@@ -164,6 +174,21 @@ export class GraficoSensorComponent {
       }
     }
 
+    let proyeccion: ResumenVentana['proyeccion'] = null;
+    const serieProy = seriesIA.find((s) => (s as { id?: string })?.id === 'proyeccion') as
+      | { data?: [number, number][] }
+      | undefined;
+    if (serieProy?.data && serieProy.data.length > 1) {
+      const finProy = serieProy.data[serieProy.data.length - 1][1];
+      const delta = finProy - ultimo[1];
+      const umbral = Math.max(Math.abs(ultimo[1]) * 0.015, 0.15);
+      proyeccion = {
+        valor: finProy,
+        horizonteMin: Math.round(ventana.horizonteMs / 60_000),
+        tendencia: delta > umbral ? 'ascenso' : delta < -umbral ? 'descenso' : 'estable',
+      };
+    }
+
     return {
       ...calcularEstadisticas(datos.principal),
       actual: ultimo[1],
@@ -171,6 +196,7 @@ export class GraficoSensorComponent {
       norma: evaluarNorma(this.sensor.id, ultimo[1]),
       normaEtiqueta: limite?.etiqueta ?? null,
       eficiencia,
+      proyeccion,
     };
   }
 

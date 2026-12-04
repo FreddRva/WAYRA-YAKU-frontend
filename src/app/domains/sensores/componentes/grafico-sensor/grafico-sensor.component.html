@@ -19,6 +19,12 @@
           <span>Remoción {{ ef.etiqueta }}: <b class="text-white">{{ ef.porcentaje | number:'1.1-1' }}%</b> <span class="text-slate-400 hidden md:inline">(Ref. P95: {{ ef.p95Referencia | number:'1.1-1' }} {{ sensor.unidad }})</span></span>
         </div>
       }
+
+      @if (resumen()?.proyeccion; as pr) {
+        <div class="px-2.5 py-1 rounded-md bg-white/[0.04] border border-white/10 text-[11px] font-mono flex items-center gap-1.5 text-slate-300 tabular-nums">
+          <span>Proy. (+{{ pr.horizonteMin }}m): <b class="text-slate-100">{{ pr.valor | number:'1.1-2' }} {{ sensor.unidad }}</b> · {{ pr.tendencia === 'ascenso' ? 'Ascenso' : pr.tendencia === 'descenso' ? 'Descenso' : 'Estable' }}</span>
+        </div>
+      }
     </div>
 
     <div class="flex items-center gap-1.5">
